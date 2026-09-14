@@ -25,7 +25,13 @@
     <Compile Include="..\LokrCharacterLoader\ContentRules.cs" Link="Linked\ContentRules.cs" />
     <Compile Include="..\LokrCharacterLoader\LabAliases.cs" Link="Linked\LabAliases.cs" />
     <Compile Include="..\LokrCharacterLoader\LabExpressionIds.cs" Link="Linked\LabExpressionIds.cs" />
+    <Compile Include="..\LokrCharacterLoader\RecruitPoolModel.cs" Link="Linked\RecruitPoolModel.cs" />
+    <Compile Include="..\LokrCharacterLoader\RecruitPoolRegistry.cs" Link="Linked\RecruitPoolRegistry.cs" />
+    <Compile Include="..\LokrCharacterLoader\TavernRecruitOffer.cs" Link="Linked\TavernRecruitOffer.cs" />
+    <Compile Include="..\LokrCharacterLoader\VanillaTavernRecruitCatalog.cs" Link="Linked\VanillaTavernRecruitCatalog.cs" />
+    <Compile Include="..\LokrCharacterLoader\TavernRecruitResolver.cs" Link="Linked\TavernRecruitResolver.cs" />
     <Compile Include="..\LokrLab\LabCatalogRules.cs" Link="Linked\LabCatalogRules.cs" />
+    <Compile Include="..\LokrLab\LabLocFiles.cs" Link="Linked\LabLocFiles.cs" />
     <Compile Include="..\LokrLab\VanillaOverrideRules.cs" Link="Linked\VanillaOverrideRules.cs" />
     <Compile Include="..\LokrLab\ExoImportRules.cs" Link="Linked\ExoImportRules.cs" />
     <Compile Include="..\LokrLab\AnimatorFeelRules.cs" Link="Linked\AnimatorFeelRules.cs" />
@@ -33,6 +39,9 @@
     <Compile Include="..\LokrLab\Ability\Editor\AbilityPickerRules.cs" Link="Linked\AbilityPickerRules.cs" />
     <Compile Include="..\LokrLab\Ability\Editor\AbilityLuaRules.cs" Link="Linked\AbilityLuaRules.cs" />
     <Compile Include="..\LokrLab\Ability\Editor\AbilityHoverCopy.cs" Link="Linked\AbilityHoverCopy.cs" />
+    <Compile Include="..\LokrLab\Ability\Editor\AbilityFileModel.cs" Link="Linked\AbilityFileModel.cs" />
+    <Compile Include="..\LokrLab\Ability\Editor\AbilityBodyModel.cs" Link="Linked\AbilityBodyModel.cs" />
+    <Compile Include="..\LokrLab\Ability\Editor\AbilityLocalization.cs" Link="Linked\AbilityLocalization.cs" />
     <Compile Include="..\LokrLab\Encounter\EncounterFileModel.cs" Link="Linked\EncounterFileModel.cs" />
     <Compile Include="..\LokrLab\Encounter\EncounterPlacementRules.cs" Link="Linked\EncounterPlacementRules.cs" />
     <Compile Include="..\LokrLab\Encounter\EncounterPlayRules.cs" Link="Linked\EncounterPlayRules.cs" />
@@ -48,6 +57,32 @@
     <Compile Include="..\LokrLab\Encounter\EncounterCameraRules.cs" Link="Linked\EncounterCameraRules.cs" />
     <Compile Include="..\LokrLab\Encounter\EncounterExplorationRules.cs" Link="Linked\EncounterExplorationRules.cs" />
     <Compile Include="..\LokrLab\Encounter\EncounterTriggerRules.cs" Link="Linked\EncounterTriggerRules.cs" />
+    <Compile Include="..\LokrLab\Encounter\EncounterMusicRules.cs" Link="Linked\EncounterMusicRules.cs" />
+    <Compile Include="..\LokrLab\Encounter\EncounterPocketRules.cs" Link="Linked\EncounterPocketRules.cs" />
+    <Compile Include="..\LokrLab\Encounter\EncounterCinematicModel.cs" Link="Linked\EncounterCinematicModel.cs" />
+    <Compile Include="..\LokrLab\Encounter\EncounterCinematicRules.cs" Link="Linked\EncounterCinematicRules.cs" />
+    <Compile Include="..\LokrLab\Encounter\EncounterCinematicMoveRules.cs" Link="Linked\EncounterCinematicMoveRules.cs" />
+    <Compile Include="..\LokrLab\Encounter\EncounterFightEndCinematicsRules.cs" Link="Linked\EncounterFightEndCinematicsRules.cs" />
+    <Compile Include="..\LokrLab\Encounter\EncounterDecorationRules.cs" Link="Linked\EncounterDecorationRules.cs" />
+    <Compile Include="..\LokrLab\Encounter\EncounterVariantRules.cs" Link="Linked\EncounterVariantRules.cs" />
+    <Compile Include="..\LokrLab\Encounter\EncounterSpawnRule.cs" Link="Linked\EncounterSpawnRule.cs" />
+    <Compile Include="..\LokrLab\Adventure\AdventureFileModel.cs" Link="Linked\AdventureFileModel.cs" />
+    <Compile Include="..\LokrLab\Adventure\AdventureMapPrefabRules.cs" Link="Linked\AdventureMapPrefabRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\AdventureMapRules.cs" Link="Linked\AdventureMapRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\AdventureRoadCurve.cs" Link="Linked\AdventureRoadCurve.cs" />
+    <Compile Include="..\LokrLab\Adventure\AdventureNodeKindRules.cs" Link="Linked\AdventureNodeKindRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\AdventureQuestCatalog.cs" Link="Linked\AdventureQuestCatalog.cs" />
+    <Compile Include="..\LokrLab\Adventure\AdventureQuestAssignmentRules.cs" Link="Linked\AdventureQuestAssignmentRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\AdventureQuestOnReachRules.cs" Link="Linked\AdventureQuestOnReachRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\AdventurePlayRules.cs" Link="Linked\AdventurePlayRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\VanillaQuestPorts.cs" Link="Linked\VanillaQuestPorts.cs" />
+    <Compile Include="..\LokrLab\Adventure\AtlasFileModel.cs" Link="Linked\AtlasFileModel.cs" />
+    <Compile Include="..\LokrLab\Adventure\AtlasBriefRules.cs" Link="Linked\AtlasBriefRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\AtlasCollisionRules.cs" Link="Linked\AtlasCollisionRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\AtlasMapRules.cs" Link="Linked\AtlasMapRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\AtlasUnlockRules.cs" Link="Linked\AtlasUnlockRules.cs" />
+    <Compile Include="..\LokrLab\Adventure\AtlasVanillaRootRules.cs" Link="Linked\AtlasVanillaRootRules.cs" />
+    <Compile Include="..\LokrLab\Shared\LabAliasesDraft.cs" Link="Linked\LabAliasesDraft.cs" />
   </ItemGroup>
 
 </Project>

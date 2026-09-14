@@ -117,6 +117,22 @@ namespace LokrModding.Tests.Lab
 		}
 
 		[Fact]
+		public void CanStart_SameHexVariantGroup_SucceedsWithFill()
+		{
+			EncounterFileModel file = EncounterFileModel.CreateEmpty();
+			file.Combatants.Add(SpawnPoint("hero_1", 7, 11));
+			file.Combatants.Add(Placed("orcarcher_1", EncounterFileModel.BadSide, 12, 16));
+			file.Combatants.Add(Placed("orcwarrior_2", EncounterFileModel.BadSide, 12, 16));
+			file.Combatants.Add(Placed("goblin_4", EncounterFileModel.BadSide, 12, 16));
+			file.Combatants[1].VariantId = "variant_1";
+			file.Combatants[2].VariantId = "variant_1";
+			file.Combatants[3].VariantId = "variant_1";
+			file.Variants.Add(new EncounterVariantModel { Id = "variant_1", Name = "variant_1" });
+			Assert.Null(EncounterPlayRules.CanStart(file, true));
+			Assert.Contains("Pick a character to fill the Hero Spawn Point", EncounterPlayRules.CanPlay(file));
+		}
+
+		[Fact]
 		public void CanPlay_PartialPlacement_Fails()
 		{
 			EncounterFileModel file = EncounterFileModel.CreateEmpty();

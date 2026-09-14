@@ -62,9 +62,9 @@ shortcuts, and the on-disk character-folder contract is split across assemblies
 | L-01 | **Cross-file unit overrides silently dropped** | `UnityDefinitionsParserPatches.LoadData_Prefix` | **Code fixed in 1.1.16** (last-wins across files + UniqueId index). In-game confirm still on [vanilla-character-edit.md](vanilla-character-edit.md) Phase 5. |
 | L-02 | **Null deref on rig resolution** | `HeroExoSkeletonPatches.Prefix`, `UnitViewExoSkeletonPatches.Postfix` | Filed: [`exo-skeleton-null-unitdefinition.md`](../../issues/unresolved-tested/exo-skeleton-null-unitdefinition.md). |
 | L-03 | **Buff store hero index OOB** | `PortraitPatches` ~line 162 | Filed: [`portrait-patches-buff-store-index.md`](../../issues/unresolved-tested/portrait-patches-buff-store-index.md). |
-| L-04 | **Hard-coded UI hierarchy** | `PortraitPatches` ~119–120 | Filed: [`portrait-patches-hardcoded-hierarchy.md`](../../issues/unresolved/portrait-patches-hardcoded-hierarchy.md). |
+| L-04 | **Hard-coded UI hierarchy** | `PortraitPatches` ~119–120 | Resolved: [`portrait-patches-hardcoded-hierarchy.md`](../../issues/resolved/portrait-patches-hardcoded-hierarchy.md). |
 | L-05 | **`FindPartIndex` without validation** | `ExoSkeletonDataPatches`, `PartyTokenComponentPatches` | Filed: [`find-part-index-unvalidated.md`](../../issues/unresolved-tested/find-part-index-unvalidated.md). |
-| L-06 | **`ReplaceWithFlatImage` self-parent** | `PortraitPatches` line 187 | Filed: [`portrait-patches-self-parent.md`](../../issues/unresolved/portrait-patches-self-parent.md). |
+| L-06 | **`ReplaceWithFlatImage` self-parent** | `PortraitPatches` line 187 | Resolved: [`portrait-patches-self-parent.md`](../../issues/resolved/portrait-patches-self-parent.md). |
 
 ### Character Lab
 

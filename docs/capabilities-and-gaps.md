@@ -27,6 +27,7 @@ installed 18-mod community pack — see the BepInEx migration docs):
 | Body-texture re-skin (world + UI exoskeleton rendering) | `ModAPI.Files`/`Assets` directly (`ExoSkeletonRendererPatches`/`ExoSkeletonUIGraphicPatches`) | Replaces the **existing** rig's spritesheet texture; does not touch skeleton geometry or animation data (§2.1) |
 | Sounds (combat events, promote, select-hero) | `CharacterAPI.RegisterSoundResolver` | WAV, PCM only, randomized among matches |
 | Localization | `CharacterAPI.ContributingLocalization` | Per-language KV files; JA-hardcoding bug fixed in the last pass |
+| Custom languages beyond the base game's 16 | `CharacterAPI.RegisterLanguage` / `Mods/*/Languages/*.json` | Registers a new `LanguageCode`-equivalent (e.g. Ukrainian); engine only — this solution doesn't ship any translation, a mod does. See [custom-languages.md](roadmaps/started/custom-languages.md) |
 | Lua scripts (quests/encounters/loot tables) | `CharacterAPI.ResolvingScript` | Full script override by name |
 | Assassin-style state-tied visual effect | `CharacterAPI.RegisterStateVisualEffect` | Generic hook now, but only one example subscriber exists |
 | Global mod config | `ModAPI.Config` (BepInEx `ConfigFile`) | `DebugMode`/`SkipSplashScreen`/`TakeOverAI` |

@@ -276,5 +276,42 @@ namespace LokrModding.Tests.Lab
 				good, new Dictionary<string, List<EncounterExplorationRules.PocketMember>>(), pocketRegions);
 			Assert.Empty(aggro);
 		}
+
+		[Fact]
+		public void TryStarterHex_ReturnsFirstMatchingGoodHexInListOrder()
+		{
+			List<EncounterExplorationRules.HexPos> good = new List<EncounterExplorationRules.HexPos>
+			{
+				Hex(20, 0),
+				Hex(1, 0)
+			};
+			List<EncounterExplorationRules.PocketMember> members = new List<EncounterExplorationRules.PocketMember>
+			{
+				new EncounterExplorationRules.PocketMember(Hex(0, 0), 2)
+			};
+
+			Assert.True(EncounterExplorationRules.TryStarterHex(good, members, null, out EncounterExplorationRules.HexPos starter));
+			Assert.Equal(Hex(1, 0), starter);
+		}
+
+		[Fact]
+		public void TryStarterHex_PocketRegionWinsOverMemberRadius()
+		{
+			HashSet<EncounterExplorationRules.HexPos> pocketRegion = new HashSet<EncounterExplorationRules.HexPos> { Hex(9, 9) };
+			List<EncounterExplorationRules.HexPos> good = new List<EncounterExplorationRules.HexPos>
+			{
+				Hex(1, 0),
+				Hex(9, 9)
+			};
+			List<EncounterExplorationRules.PocketMember> members = new List<EncounterExplorationRules.PocketMember>
+			{
+				new EncounterExplorationRules.PocketMember(Hex(0, 0), 2)
+			};
+
+			Assert.True(EncounterExplorationRules.TryStarterHex(
+				good, members, new List<HashSet<EncounterExplorationRules.HexPos>> { pocketRegion },
+				out EncounterExplorationRules.HexPos starter));
+			Assert.Equal(Hex(9, 9), starter);
+		}
 	}
 }

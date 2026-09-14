@@ -1,8 +1,8 @@
 # Vanilla Encounter Edit
 
-**Status:** Started — Phase 1 (import spike) confirmed in-game 2026-08-17 after four rounds of same-day fixes: second in-game test found host units double-spawning, fixed by suppressing the host room's own baked spawn/prop init — which incidentally unmasked a separate, pre-existing prop-loading bug (the host had been the only thing actually rendering props all along; the Lab's own prop-loading path, keyed off an editor-only `prefabName` string vanilla's runtime never reads, had likely never worked). Third test found props gone entirely; fixed by loading props via `prefabReference.name` instead. That same test also surfaced a real gap the host-spawn-suppress fix exposed: vanilla's ambient non-combat units (farmers, villagers) had no Lab equivalent at all — added a new "Decorative Units" concept (schema v14) alongside Combatants and Props. Fourth in-game test confirmed the fix (`combat_goblinraid` farmers now import, spawn, stay out of initiative, and are editable) — user confirmed "This worked" with no further issues reported. Both open questions resolved; several of this doc's original technical assumptions corrected against decompiled source  
+**Status:** Started — Phase 1 (import spike) fully confirmed in-game 2026-08-17, including a 20×24 room and a loss-list review ("the different sizes work and everything seems to be imported"). Phase 3 (host strategy) also resolved 2026-08-17: keep vanilla template art, double-spawn on a populated host already closed by `EncounterHostSpawnSuppressPatch`, confirmed against two populated hosts. Phase 5 (guarded campaign load hook) implemented 2026-08-17 (LokrLab 0.12.117) — first in-game test against a real campaign save found and fixed several load-hang/crash bugs same day: null `SpawnUnitData.config` (0.12.118); an opening-cinematic crash from an untagged `cinematicId` — first mitigated by disabling `runCinematics` for locked rooms (0.12.119), confirmed in-game to trade the crash for an infinite loading screen instead, fixed properly with a targeted `CinematicHelper.OverrideAnimationI` null-guard in LokrPatch (LokrLab 0.12.124 + LokrPatch 1.0.12); and a missing `InitiativeBar` portrait registration for campaign-override-spawned enemies — first attempt reused `SandboxFightControls.EnsureFightHud` (0.12.122) but that helper is gated on `SkillsBar` (player-controlled units only) so it never fired for genuine AI enemies, fixed properly with a new `SandboxFightControls.EnsureInitiativePortraits` (0.12.123). A same-day attempt to auto-filter `CheckCanSpawn`-gated import entries (0.12.120) was tried and reverted (0.12.121) after it zeroed out a room's enemies entirely. Re-confirm pending. Phase 1 took four rounds of same-day fixes: second in-game test found host units double-spawning, fixed by suppressing the host room's own baked spawn/prop init — which incidentally unmasked a separate, pre-existing prop-loading bug (the host had been the only thing actually rendering props all along; the Lab's own prop-loading path, keyed off an editor-only `prefabName` string vanilla's runtime never reads, had likely never worked). Third test found props gone entirely; fixed by loading props via `prefabReference.name` instead. That same test also surfaced a real gap the host-spawn-suppress fix exposed: vanilla's ambient non-combat units (farmers, villagers) had no Lab equivalent at all — added a new "Decorative Units" concept (schema v14) alongside Combatants and Props. Fourth in-game test confirmed the fix (`combat_goblinraid` farmers now import, spawn, stay out of initiative, and are editable) — user confirmed "This worked" with no further issues reported. Three of five open questions resolved; several of this doc's original technical assumptions corrected against decompiled source. Audited 2026-08-18 against current code (LokrLab 0.12.143): Phase 5's "Two-stage patch" section was stale — enemy/decoration spawning moved from a deferred `Stage.StartFight` patch into a single-stage spawn inside `InitializeEncounter` back on 2026-08-17 ([encounter-creator.md](encounter-creator.md) Phase 18, already documented there but not here); `EncounterRoster.SpawnCampaignEnemiesAndDecorations` (referenced below) no longer exists. Fidelity table corrected: `TemplateObjectDataChild` sub-decorations are in fact imported (Phase 21, not the "no name field" gap originally recorded); heroes/enemies rows now note the Phase 18/20 `LevelPieceConfig` key capture; the `CheckCanSpawn` row reflects Phase 25's 2026-08-18 in-game confirmation (the general mechanism, not yet the real-campaign quest-gated case — see the still-unresolved [`campaign-override-quest-gated-enemies-missing.md`](../../issues/unresolved/campaign-override-quest-gated-enemies-missing.md)). Added a new fidelity-table row same day: fight music should be importable so a locked room's music can be edited — unresearched, see the row itself and [encounter-creator.md](encounter-creator.md) Phase 26.  
 **Raised:** 2026-08-17  
-**Last updated:** 2026-08-17  
+**Last updated:** 2026-08-18  
 **Owner:** LokrLab Encounter
 
 Old-system authors often tweak **shipped combat rooms**. Encounter Lab
@@ -103,16 +103,17 @@ source (see Phase 1's "Corrections to this doc's original assumptions"):
 
 | Vanilla | Lab | Reconstruct? |
 |---|---|---|
-| `spawnDataHeroes` (list membership, not a flag) | `source="spawn"`, GoodSide only | High (world → hex, exact) |
-| `spawnDataEnemies` (`unitGroup` config key decides side) | `source="unit"` | High |
+| `spawnDataHeroes` (list membership, not a flag) | `source="spawn"`, GoodSide only | High (world → hex, exact). `LevelPieceConfig` keys (`forcedStates`, `initiativeModifierCircumstance`, `isLegendSpawn`, `cinematicId(s)`) also captured — Phase 20 (schema v17) / Phase 18 (schema v16) |
+| `spawnDataEnemies` (`unitGroup` config key decides side) | `source="unit"` | High. Same `LevelPieceConfig` key capture as heroes above |
 | `spawnDataCinematicUnits` | — | No — no Lab equivalent, drop |
 | `boardMetadata` (on `EncounterBkgDefinition`, a separately-randomized sibling) | `overrides[]` | High — sparse impassable-list semantics match Lab's `walkableDefault:true` exactly |
-| `TemplateObjectData` (`encounterObjs`) — has both a PPtr **and** a serialized `prefabName` string | `props[]` names | High for the parent prop (use `prefabReference.name` — vanilla's own runtime never reads `prefabName`, it's editor-only and often blank); nested `TemplateObjectDataChild` sub-decorations are not imported (PPtr-only, no name field) |
+| `TemplateObjectData` (`encounterObjs`) — has both a PPtr **and** a serialized `prefabName` string | `props[]` names | High for the parent prop (use `prefabReference.name` — vanilla's own runtime never reads `prefabName`, it's editor-only and often blank). Nested `TemplateObjectDataChild` sub-decorations are also imported (Phase 21, schema v18) as their own flattened prop rows via `child.prefabReference.name` (parent-relative position, `rotX`/`rotY`/`rotZ`); an unresolved child reference is skipped and counted, not silently dropped |
 | Tilemap | `tiles[]` / `terrains[]` | `terrains[]` free via existing `EncounterTerrainCatalog` scan; per-cell `tiles[]` likely skippable when `template` is kept (host already paints the floor) |
 | `encounterLimits` | `camera` | Low as a direct read — it's all zeros on a cold prefab (assigned at runtime from a runtime-created `BoxCollider2D`); must be recomputed from `EncounterBkgDefinition`'s mesh/`TileTestController`, or skipped in favor of deriving `camera` from the imported board extent |
-| `CheckCanSpawn` (quest / `variant-chance` / darkness / quest-context gates) | — | No direct Lab equivalent; raw prefab read is a strict *superset* of what any one playthrough sees — decide per-spawn whether to import gated-but-inactive entries |
+| `CheckCanSpawn` (quest / `variant-chance` / darkness / quest-context gates) | Phase 25 runtime variant rules (schema v20, LokrLab 0.12.133), confirmed in-game 2026-08-18. Phase 22 same-hex grouping was the collision stand-in. | Import maps distinct CheckCanSpawn key-sets onto named Variants. Setup filters the board; Sandbox rolls chance; campaign uses live quest/darkness. See [encounter-creator.md](encounter-creator.md) Phase 25. Applying this to a real quest-gated campaign fight (e.g. locked Woods Crossroads) is still unconfirmed — [`campaign-override-quest-gated-enemies-missing.md`](../../issues/unresolved/campaign-override-quest-gated-enemies-missing.md). |
+| Fight music (`MasterAudio` "Music" playlist content, plus any per-room `EncounterLogic` Lua `NextMusicInPlayList`/`StopPlayListMusic` cues) | — | Unresearched for *import*. Lab-authored music is a separate path (Encounter Creator Phase 26): WAV files under `music/`, played through `ModAPI.Audio`, not MasterAudio playlists. Vanilla rooms still have no per-room music field to import; Lua cues stay untouched. |
 | `EncounterLogic` Lua / waves | — | No |
-| `EncounterDefinition` variant randomization | — | No — but empirically near-moot: 609/610 shipped rooms have exactly 1 `EncounterDefinition`. The real per-room variance is `CheckCanSpawn`, and separately, `EncounterBkgDefinition` variant count is *not yet confirmed* (see Phase 1) |
+| `EncounterDefinition` variant randomization | — | No — empirically moot: Phase 23 dumped all 610 `EncounterTemplate`s; every room has exactly one `EncounterDefinition` and exactly one `EncounterBkgDefinition`. Index 0 is the whole room. |
 
 ---
 
@@ -349,16 +350,39 @@ appears exactly once, not doubled (host-spawn-suppress fix);
 spawn on the board, stay out of initiative, and are editable
 (decorative units). User's own words each round: "This worked."
 
-**Still open, not yet explicitly re-tested:** a 20×24 room (e.g. from
-the "What fraction are 20×24" open question) to confirm the
-`AuthoredSize` fix produces a correctly-sized live board instead of
-clipping at the old hardcoded 16×20 — `combat_banditambush` and
-`combat_goblinraid` were not confirmed as 20×24 rooms, so this specific
-edge case is still unverified; and the `LogOutput.log` loss-list counts
-(EncounterDefinition/Bkg variant warnings, props with dropped children,
-unresolved props) have not been reviewed against what's actually in
-either tested room, so there's no confirmation the reported counts are
-complete rather than just non-crashing.
+**Confirmed (2026-08-17):** a 20×24 room imported correctly — the
+`AuthoredSize` fix produces a correctly-sized live board rather than
+clipping at the old hardcoded 16×20. User confirmed both this and the
+`LogOutput.log` loss-list counts against the imported rooms: "the
+different sizes work and everything seems to be imported." Phase 1 is
+now fully closed, with no outstanding re-test items.
+
+**Known Sandbox issues (not Phase 1 import):** fight-camera autofocus
+was landing in the wrong place and is held off (confirmed 2026-08-17).
+Tracked in
+[`sandbox-encounter-camera-autofocus-wrong.md`](../../issues/resolved/sandbox-encounter-camera-autofocus-wrong.md).
+Facing snap-back after actions is
+[`sandbox-encounter-units-snap-to-authored-facing.md`](../../issues/resolved/sandbox-encounter-units-snap-to-authored-facing.md)
+(confirmed 2026-08-17).
+
+**First fully successful in-game confirm (2026-08-17):** with all four
+fixes deployed (0.12.118 config fix, 0.12.124 + LokrPatch 1.0.12
+cinematic null-guard, 0.12.123 InitiativeBar portrait fix, plus the
+earlier hex-collision resolution), the user reloaded the same
+`combat_woodscrossroads` real campaign save and reported: "The combat
+now loads and starts... the combat overall works." One cosmetic gap
+noted: enemies weren't visible during the opening cinematic, appearing
+only once it finished. Heroes (positioned via vanilla's own
+`InitializeMetaGameUnit`) were visible throughout. Read as the same
+cinematic-id gap already tracked (items #1/#2 in
+[encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md))
+— the room's cinematic most likely has a scripted "reveal the ambush"
+step keyed to enemy `cinematicId`s the import doesn't preserve, which
+the null-guard patch now silently skips rather than crashing on; the
+enemies are spawned and present the whole time, just not given
+whatever visual treatment the cinematic would have applied. Not
+pursued further for now — full cinematic-id fidelity is a separate,
+larger effort already scoped in that roadmap.
 
 In-game, read-only: load `combat_banditambush` the way
 `EncounterTerrainCatalog.LoadPrefab` already does. Read the encounter
@@ -470,11 +494,34 @@ paints the floor.
 
 ### Phase 3 — Host strategy
 
-Imported rooms: keep `template: "combat_banditambush"` (full art, risk
-of hidden vanilla spawns) vs normalize to `fighttesterempty` + imported
-placements. Verify `EmbeddedFightStartFightSpawnPatch` prevents
-double-spawn on a **populated** host (today’s hosts are empty-enough
-on purpose).
+**Status:** Resolved 2026-08-17. Decision: **keep template art**
+(`template: "combat_banditambush"`) rather than normalizing to
+`fighttesterempty` + imported placements. The risk this phase was
+meant to weigh — hidden vanilla spawns on a populated host — is already
+closed by [`EncounterHostSpawnSuppressPatch`](../../../LokrLab/Encounter/Patches/EncounterHostSpawnSuppressPatch.cs)
+(added during Phase 1's second in-game test): its two Harmony prefixes
+gate on `EmbeddedFightHost.IsActive && EmbeddedFightHost.EncounterOwnsEmbed`,
+both true only inside the Lab's own Setup/Sandbox embed and false for
+every real campaign fight, so the shipped room's own baked
+`InitializeEncounter`/`InitializeObjects` never runs while the Lab
+roster is spawning. Confirmed in-game against two **populated** hosts,
+not synthetic empty ones — `combat_banditambush` (third in-game test,
+duplicates gone) and `combat_goblinraid` (fourth in-game test,
+decorative units). `EmbeddedFightStartFightSpawnPatch` (priority 600,
+runs before `Stage.StartFight`) spawns the Lab roster unconditionally
+while `EmbeddedFightHost.IsActive`; it does not itself need to guard
+against the host's own spawn, since the companion suppress patch
+already removes that path.
+
+Normalizing to `fighttesterempty` is no longer needed to avoid
+double-spawn and is not planned — keeping the vanilla template
+preserves full host art for free, which is strictly better once the
+suppress patches make it safe. This mechanism only covers the Lab's
+own embed (Setup/Sandbox); Phase 5's guarded campaign-load hook is a
+**separate** interception point (`CreateLevelFromFile`/`InitializeEncounter`/
+`LoadEncounterLogic`) and still needs its own double-spawn guard when
+it's built, following the same `Prefix` pattern as
+`EncounterHostSpawnSuppressPatch`.
 
 ### Phase 4 — Scope lock
 
@@ -485,25 +532,277 @@ here.
 
 ### Phase 5 — Guarded campaign load hook
 
-Design then implement. When a Lab override claims `combat_banditambush`:
+**Status:** Phase 5 implemented and confirmed working in-game 2026-08-17
+(LokrLab 0.12.124 + LokrPatch 1.0.12) — this is the first part of the
+whole track that touches a real campaign fight/save rather than only
+Setup/Sandbox test sessions. Getting there took five rounds of same-day
+in-game fixes against a real `combat_woodscrossroads` campaign save,
+two of which needed a second attempt after the first made things worse
+(see below for the full history). The one cosmetic gap this left —
+enemies/decorations not visible during a locked room's opening
+cinematic — is now closed: [encounter-creator.md](encounter-creator.md)
+Phase 18 (cinematic-id tagging), confirmed in-game 2026-08-17
+(LokrLab 0.12.127). This track's Phase 5 crash chain also surfaced
+[encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md)
+— a full inventory of vanilla mechanics (wall definitions, per-spawn
+config, …) the Lab still can't reconstruct, now tracked as
+`encounter-creator.md` Phases 19–23.
 
-- Intercept `CreateLevelFromFile` / `InitializeEncounter` /
-  `LoadEncounterLogic` only for that name.
-- Spawn combatants from `EncounterRoster` the way embed already does.
-- Keep vanilla host art unless the project switched template.
-- Uninstall the Lab folder → shipped prefab returns. **Wire this
-  through `ProjectTypeRegistration.OnDeleted`** (`LokrLabApi/ProjectTypeRegistration.cs`),
-  the per-project-type post-delete hook added for the Character track —
-  do not rely on the Project Browser's `Refresh()` alone, it only
-  rebuilds the browser's own row list and does not touch runtime
-  content state. See [vanilla-character-edit.md](../completed/vanilla-character-edit.md)
-  Phase 5 (`CharacterProjectType.OnCharacterDeleted`) for the reference
-  implementation, and [character-close-lab-crash-after-deleting-open-project.md](../../issues/resolved/character-close-lab-crash-after-deleting-open-project.md)
-  for a follow-on bug to watch for: also clear any stale "currently
-  open" session state pointing at the deleted folder, or Lab close can
-  crash trying to persist into it.
-- Confirm: tutorial / scripted rooms, `CheckCanSpawn` variants,
-  mid-run live reload, save continue into an overridden room.
+**First in-game test (2026-08-17): NullReferenceException hangs the
+fight on the loading screen.** User locked a raw import of
+`combat_woodscrossroads` and walked into that quest in a real campaign
+save. `LogOutput.log` (Unity logging enabled) showed the claim engaged
+correctly — `LevelManager.CreateLevelFromFile` → `EncounterDefinition.InitializeEncounter`
+→ `EncounterCampaignOverridePatch.PlaceHeroes` → vanilla's own
+`InitializeMetaGameUnit` → `ConfigureCinematicIds` — but crashed inside
+`ConfigureCinematicIds` with a bare NRE. Root cause: the `SpawnUnitData`
+built for each hero only set `spawnPos`/`flipped`, leaving `config`
+null; `InitializeMetaGameUnit` passes `spawnUnitData.config` straight
+into `ConfigureCinematicIds`, which dereferences it with no null check.
+Fixed by setting `config = new LevelPieceConfig()` on every
+`SpawnUnitData` this patch builds (both the placed and the
+overflow/unplaced branch). Also added a positive-path `LogInfo` line
+("'<name>' is locked by '<folder>' -- overriding this fight.") since
+the patch was previously silent on success, making a claim failure and
+a claim-that-crashed indistinguishable from the log alone — this is
+what confirmed the claim itself was matching correctly before the NRE
+was found.
+
+**Second in-game test (2026-08-17, same session): opening cinematic
+NREs and hangs the fight.** With the `config` fix above deployed, the
+fight progressed past hero placement (log shows abilities loading,
+`UIFightNavController` reaching `CINEMATIC` state) and then crashed:
+
+> `Could not find cinematicEntity with cinematicId: villager01` /
+> `Could not find cinematicUnit with cinematicId, couldnt't find go
+> villager01` / `NullReferenceException` in
+> `CinematicHelper.OverrideAnimationI`, called from vanilla's own
+> `Cinematic.run` coroutine.
+
+Root cause: `combat_woodscrossroads`'s opening cinematic is a vanilla
+Lua script that looks up a unit by a `cinematicId` string
+(`"villager01"`) — a tag vanilla's own `ConfigureCinematicIds` applies
+when it spawns `spawnDataCinematicUnits` in the normal (unsuppressed)
+path. This track's import never captured that tag (`VanillaEncounterImporter`
+drops `TemplateObjectData`/`SpawnUnitData.config` entirely, decorations
+included), and the campaign-override spawn path never re-applies it, so
+the Lua script's lookup finds nothing and vanilla's own cinematic
+runner NREs on the null result — this is exactly the "`EncounterLogic`
+Lua / waves — No [Lab equivalent]" gap Phase 1's fidelity table already
+flagged, now hit concretely. First fix (0.12.119) disabled
+`LevelManager.runCinematics` entirely for a locked room (same
+precedent LokrLab Sandbox already uses for the same reason). **This
+made things worse, confirmed in-game same session:** the fight stopped
+crashing but hung on an infinite loading screen instead — the exact
+symptom already tracked in
+[`campaign-fight-loading-stuck.md`](../../issues/resolved/campaign-fight-loading-stuck.md).
+Disabling cinematics wholesale also skipped whatever normally dismisses
+the campaign fight's loading overlay, which is apparently coupled to
+cinematic completion, not independent of it. Fixed properly (0.12.124)
+with a much narrower patch: `LokrPatch.Patches.CinematicOverrideAnimationNullUnitPatch`
+null-guards `CinematicHelper.OverrideAnimationI` directly — the API
+docs already flag this exact NRE as a general base-game bug
+independent of this track ("Missing cinematic ids usually warn+null
+then NullReferenceException on `.GetUnit()`"). The generated
+`OverrideAnimation` `CinematicItem` wrapper still marks itself done
+after calling the I-method regardless, so skipping just the broken
+step lets the rest of the cinematic sequence — and the loading-screen
+dismiss — continue normally. `runCinematics` is no longer touched by
+this track at all. Full cinematic-id fidelity (so the reference
+resolves instead of needing a guard) is still tracked as its own item
+in [encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md).
+
+Before re-testing: the same raw `combat_woodscrossroads` import also
+surfaced the Phase 1 open-question-2 risk concretely — all 16 imported
+enemies are `CheckCanSpawn`-gated (mutually-exclusive quest-variant
+stacks), several sharing hexes, so Setup only manages to place 9 of
+them (dropped: `orcarcher_3/7/8`, `orcwarrior_2/3`, `goblin_2/4` —
+"no hex" warnings). Locking this project as-is means the campaign
+override will show whichever 9 of the 16 happened to win hex placement,
+not the vanilla room's normal 4 (2 archers, 1 goblin, 1 orc).
+
+**Tried and reverted same day (0.12.120 → 0.12.121):** made the
+importer skip every `CheckCanSpawn`-gated entry by default, on the
+assumption that "gated" meant "quest-variant clutter that never shows
+in a normal playthrough." Wrong assumption, confirmed in-game: **all
+16** of `combat_woodscrossroads`'s enemy entries carry some gating key
+(not 4 clean + 12 flagged), so filtering on key presence imported
+**zero** enemies. A gating key's presence doesn't mean an entry never
+spawns — `CheckCanSpawn` evaluates the key's *value* against live
+state, and this room most likely randomizes its composition per fight
+via `variant-chance` on every slot, meaning there may be no single
+fixed composition to auto-derive at all. Reverted to importing
+everything (unchanged Phase 1 behavior); the recommended path is
+manual pruning in Setup after import, not an automatic filter. Full
+writeup: [encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md)
+item 3.
+
+**Clarified same day: pruning is a choice, not a requirement.** The
+user's actual goal is editing a vanilla room to whatever composition
+they want, not necessarily reproducing vanilla's usual 4 enemies — so
+keeping all 16 alive at once is legitimate. What *is* required
+regardless of count: every combatant needs a distinct hex, since
+several entries were authored at the same tile as their
+mutually-exclusive vanilla alternates. All 7 collisions were resolved
+by nudging the losing entry to the nearest free, unblocked neighbor hex
+(odd-r BFS) rather than deleting anything — 20/20 combatants (4 heroes
++ 16 enemies) ended up with unique positions.
+
+**Fourth in-game crash (2026-08-17), confirmed independent of the
+collision/composition issue.** Retested with all 20 combatants placed
+(zero "no hex" warnings this time) — the fight still hit the identical
+`InitiativeBar.HighlightActiveUnit()` NRE / per-frame crash loop,
+proving it was never about enemy count. Real root cause:
+`SandboxRoster.SpawnAt` (what spawns campaign-override enemies) builds
+a `Unit` and calls `stage.AddUnit` directly, but never registers an
+`InitiativeBar` portrait the way vanilla's own spawn paths
+(`CreateUnit`/`InitializeMetaGameUnit`) do — whenever the
+initiative-sorted active unit was one of these spawned enemies,
+`HighlightActiveUnit` dereferenced a portrait that was never created.
+LokrLab already has a fix for exactly this gap in the Setup/Sandbox
+embed (`SandboxFightControls.EnsureFightHud`, which walks `stage.units`
+and calls `AddPortrait` on anything missing one) — called from
+`EncounterCampaignSpawnPatch` right after enemy spawn, before vanilla's
+`FightStartedEvent` fires. Shipped as 0.12.122 — **retested, did not
+fix it**: identical crash, plus the "no portrait" log line now
+appearing 136 times instead of 16 (the retry coroutine hammering the
+same gate repeatedly). Real reason: `EnsureFightHud`'s portrait fixup
+only fires for a unit already in `SkillsBar.skillPerUnits` (the
+player's 5-slot skill bar) — Sandbox populates that for every unit via
+`Finish(takeOverAll: true)`, but a real fight leaves AI enemies as AI
+(`takeOverAll: false` in Encounter contexts), so they never get a
+skill-bar entry and never satisfied that gate. `EnsureFightHud` had
+never actually been exercised for a genuine AI enemy in any previously
+tested context. Fixed by adding
+`SandboxFightControls.EnsureInitiativePortraits` — the same
+`AddPortrait` loop with the `SkillsBar` gate removed, added
+unconditionally the way vanilla's own enemy spawn path must already do
+for any normal fight to have enemy portraits at all. Fixed 2026-08-17
+(0.12.123); re-confirm pending.
+
+**Scope decision (asked of the user before writing any of this):**
+vanilla's `EncounterDefinition.InitializeEncounter(List<Unit> heroes,
+bool isFirstEncounter)` is one method that places the real,
+save-backed party `Unit` objects (passed in, never recreated) onto
+their spawn hexes *and* spawns enemies *and* spawns cinematic units —
+there is no seam to replace only part of it, and a Harmony prefix can
+only skip the whole method or none of it. Chose **full override
+including heroes** over a narrower enemies-only cut, accepting that
+hero placement is genuinely new logic that has never run against a
+real save before.
+
+**Claim mechanism.** Deliberately *not* implied by `Template` alone
+(that would risk the "global campaign rewrite" Encounter Creator Phase
+1c already forbade, and would make an ordinary host-only art-borrow
+project accidentally override a real room). `EncounterFileModel` gets
+a new explicit field, `Locked` (schema v15, default false) — importing
+or hand-editing a room never opts it in by itself. Setup's Encounter
+inspector shows a "Lock as campaign override" toggle
+(`EncounterNodes.DrawLockedField`) once `Template` names a real vanilla
+room (i.e. `!EncounterTemplateRules.IsEmptyEnough(...)` — locking
+`fighttesterempty`/`combat_bridge` would target a room with no baked
+spawn data of its own).
+
+**Registry.** [`EncounterCampaignOverrideRegistry`](../../../LokrLab/Encounter/EncounterCampaignOverrideRegistry.cs)
+scans `EncounterLabPaths.Category` fresh on every lookup rather than
+caching — `InitializeEncounter` fires once per room load, not per
+frame, so a handful of small JSON reads is not a hot-path concern, and
+this sidesteps the exact stale-in-memory-registry bug the Character
+track hit on delete (`character-close-lab-crash-after-deleting-open-project.md`)
+**without** needing `ProjectTypeRegistration.OnDeleted` wiring —
+deleting or unlocking a Lab folder takes effect on the very next fight
+load for free, no extra hook required. This is a deliberate deviation
+from this phase's original plan (which called for wiring `OnDeleted`
+the way [vanilla-character-edit.md](../completed/vanilla-character-edit.md)
+Phase 5 does).
+
+**Originally a two-stage patch** (hero placement in `InitializeEncounter`,
+enemy/decoration spawn deferred to `Stage.StartFight` because hero
+placement is pure world-space math while enemy spawning was assumed to
+need a live `stage.board`). **Corrected 2026-08-17** by
+[encounter-creator.md](encounter-creator.md) Phase 18: decompiled source
+proved that assumption wrong — vanilla's own `EncounterDefinition.CreateUnit`
+builds a `Unit` from raw world position (`data.spawnPos + this.gridPos`)
+and calls `Stage.instance.AddUnit` directly, no board/hex lookup, and a
+locked room's OnStart cinematic (which looks entities up by
+`cinematicId`) runs *before* `Stage.StartFight` — so deferring the spawn
+that far was landing tagged entities two steps too late for the
+cinematic to find them (confirmed in-game via log line ordering: the
+cinematic's "Could not find cinematicEntity" warnings preceded this
+patch's own tagging by dozens of lines). Now a single-stage spawn, plus
+one leftover follow-up patch for something unrelated:
+
+- [`EncounterCampaignOverridePatch`](../../../LokrLab/Encounter/Patches/EncounterCampaignOverridePatch.cs)
+  prefixes `EncounterDefinition.InitializeEncounter`. Resolves the
+  current room's template name from `__instance.GetComponentInParent<EncounterTemplate>()`'s
+  GameObject name (clone suffix stripped), checks the registry, and —
+  only when claimed and no Lab embed is active
+  (`EmbeddedFightHost.IsActive`) — does everything in one pass:
+  - **Heroes** — places each real hero `Unit` onto the claimed file's
+    `source="spawn"` slots in list order, via the public
+    `EncounterDefinition.InitializeMetaGameUnit(Unit, SpawnUnitData, bool)`
+    vanilla itself uses for the same job (never recreates the Unit, only
+    positions it; world position comes from `VanillaEncounterImporter.LiveLayout`
+    run in reverse — promoted to `internal` for this reuse). Overflow
+    heroes (more party members than spawn slots) get
+    `InitializeMetaGameUnit(unit, new SpawnUnitData(), setSpawnPos:
+    false)` — `AddUnit` still runs so nobody is dropped from the fight,
+    matching vanilla's own "Could not find spawn position" fallback for
+    the same edge case.
+  - **Enemies and decorations** — `SpawnEnemiesAndDecorations` mirrors
+    `CreateUnit`'s world-position approach directly (not
+    `SandboxRoster.SpawnAt`'s board/hex-based one), evaluated through
+    [encounter-creator.md](encounter-creator.md) Phase 25's runtime
+    variant rules (`EncounterSpawnContext.Campaign()` +
+    `EncounterVariantRules.ResolveCombatantIds`/`ResolveDecorationIds`)
+    so quest/chance/darkness-gated rows resolve against live campaign
+    state, not just raw-imported and always spawned.
+  - Both are tagged via `EncounterCinematicTags.Apply`/`BuildConfig` so
+    entities carry the same `cinematicId`/`cinematicIds` vanilla's own
+    spawn path would have given them.
+  - Stashes the claimed file (`PendingFile`) for the next patch, then
+    returns false (skip vanilla's own enemy/cinematic spawn entirely —
+    Lab already supplied everything).
+- [`EncounterCampaignSpawnPatch`](../../../LokrLab/Encounter/Patches/EncounterCampaignSpawnPatch.cs)
+  prefixes `Stage.StartFight` (priority 600, same as the embed's spawn
+  patch) but no longer spawns anything — `EncounterRoster.SpawnCampaignEnemiesAndDecorations`
+  was deleted as redundant once spawning moved into `InitializeEncounter`.
+  All that's left is an unrelated InitiativeBar-portrait fixup
+  (`SandboxFightControls.EnsureInitiativePortraits`): `SandboxRoster.SpawnAt`-style
+  spawns never register an InitiativeBar portrait the way vanilla's own
+  spawn paths do, which crashed `Stage.Update` in a per-frame loop the
+  first time this track hit a locked room with more than one enemy.
+  Always returns `true` — `StartFight` itself still has to run to begin
+  the fight.
+
+**v1 scope is combatants only** — deliberately does **not** call
+`EncounterEdit.ApplyAuthoredBoard`, `EncounterTiles.ApplyAuthoredTiles`,
+or `EncounterProps.Apply` for the campaign path. The host's own board,
+floor, and props stay 100% vanilla (this is exactly what Phase 3's
+"keep template art" decision already bought); only hero placement and
+enemy/decoration composition are overridable. A future phase could
+widen this to props/tiles, but that reopens the same double-spawn
+question class Phase 1 already solved once for combatants and hasn't
+been solved for props in the campaign (non-embed) context.
+
+**Not yet confirmed — needs an actual in-game pass before anyone
+relies on this for a real playthrough:**
+- Hero placement against a real save-backed party (never tested
+  anywhere in this codebase before this phase)
+- Multi-encounter chained quests (`currEncounterIndex` "incremented on
+  win-and-continue" — each `InitializeEncounter` call resolves the
+  template name independently via the GameObject hierarchy, but this
+  has no test coverage)
+- Tutorial / scripted rooms, `CheckCanSpawn` variants, mid-run live
+  reload, save continue into an overridden room (original Phase 5
+  confirm list, still open)
+- The raw-import-is-a-superset risk flagged back in Phase 1's open
+  question 2 applies with real stakes here: a `Locked` project built
+  straight from `VanillaEncounterImporter` without pruning
+  `CheckCanSpawn`-gated / quest-variant entries could show units in a
+  real playthrough that a raw prefab read can't distinguish from what
+  any one save would actually see. Locking an unpruned raw import is
+  not recommended.
 
 Questions: one Lab project per room vs later room array? New template
 names that have no bundle asset (that is closer to Adventures)?
@@ -514,7 +813,7 @@ names that have no bundle asset (that is closer to Adventures)?
 
 1. Acceptable import fidelity for “looks like bandit ambush”?
 2. What fraction of vanilla props are not in the scenario deco catalog?
-3. Double-spawn risk on populated hosts?
+3. ~~Double-spawn risk on populated hosts?~~ Resolved 2026-08-17 — see Phase 3.
 4. Offline AssetStudio batch dump vs on-demand runtime import?
 5. Keep calling this “edit vanilla” in the UI, or “Import room / remix”?
 
@@ -522,12 +821,15 @@ names that have no bundle asset (that is closer to Adventures)?
 
 ## Related docs
 
+- [encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md) — full inventory of vanilla mechanics this track can't reconstruct yet, ranked by how much they break a locked override
 - [encounter-creator.md](../started/encounter-creator.md) Phase 1a–1c, 17, Later
 - [extensions.md](extensions.md) — Custom Adventures
 - [EncounterTemplateRules](../../../LokrLab/Encounter/EncounterTemplateRules.cs)
 - [EncounterRoster](../../../LokrLab/Encounter/EncounterRoster.cs)
 - [EncounterTerrainCatalog](../../../LokrLab/Encounter/EncounterTerrainCatalog.cs)
 - [EmbeddedFightHost](../../../LokrLab/Character/EmbeddedFightHost.cs)
+- [sandbox-encounter-units-snap-to-authored-facing.md](../../issues/resolved/sandbox-encounter-units-snap-to-authored-facing.md) — Sandbox units snap to authored facing after each action (confirmed)
+- [sandbox-encounter-camera-autofocus-wrong.md](../../issues/resolved/sandbox-encounter-camera-autofocus-wrong.md) — Sandbox fight-camera autofocus lands wrong (held off; confirmed)
 - Base-game: [EncounterDefinition](../../api/base-game/EncounterDefinition.html),
   [SpawnUnitData](../../api/base-game/SpawnUnitData.html),
   [MapQuestStatus](../../api/base-game/Ironhide/Legends/Model/Metagame/Map/Quests/MapQuestStatus.html),

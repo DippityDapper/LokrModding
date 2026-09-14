@@ -16,13 +16,16 @@ namespace LokrModding.Tests.Lab
 			Assert.Equal(EncounterFileModel.CurrentSchemaVersion, parsed.SchemaVersion);
 			Assert.Equal(EncounterFileModel.DefaultTemplate, parsed.Template);
 			Assert.Empty(parsed.Combatants);
+			Assert.Empty(parsed.Pockets);
 			Assert.Empty(parsed.Overrides);
 			Assert.Empty(parsed.Tiles);
 			Assert.Empty(parsed.Terrains);
 			Assert.Empty(parsed.Props);
 			Assert.Empty(parsed.Decorations);
+			Assert.Empty(parsed.Variants);
 			Assert.Null(parsed.Camera);
 			Assert.DoesNotContain("\"camera\"", json);
+			Assert.DoesNotContain("variantGroups", json);
 			Assert.False(parsed.WalkableDefault);
 			Assert.False(parsed.TilesDefault);
 			Assert.Contains("\"overrides\": []", json);
@@ -30,6 +33,7 @@ namespace LokrModding.Tests.Lab
 			Assert.Contains("\"terrains\": []", json);
 			Assert.Contains("\"props\": []", json);
 			Assert.Contains("\"decorations\": []", json);
+			Assert.Contains("\"variants\": []", json);
 			Assert.Contains("\"tilesDefault\": false", json);
 		}
 
@@ -232,21 +236,391 @@ namespace LokrModding.Tests.Lab
 		}
 
 		[Fact]
+		public void TryParse_MissingLocked_DefaultsFalse()
+		{
+			string json = "{\n  \"schemaVersion\": 14,\n  \"template\": \"combat_banditambush\",\n  \"props\": [],\n  \"combatants\": []\n}\n";
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.False(parsed.Locked);
+		}
+
+		[Fact]
+		public void CinematicTagsRoundTrip_SurvivesOnCombatantDecorationAndProp()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Template = "combat_woodscrossroads";
+			model.Combatants.Add(new EncounterCombatantModel
+			{
+				Id = "orcarcher_1",
+				Side = EncounterFileModel.BadSide,
+				Source = EncounterFileModel.SourceUnit,
+				UnitId = "OrcArcher",
+				CinematicId = "boss",
+				CinematicIds = "boss|leader"
+			});
+			model.Decorations.Add(new EncounterDecorationModel
+			{
+				Id = "humanmalevillagera_1",
+				UnitId = "HumanMaleVillagerA",
+				Col = 14,
+				Row = 17,
+				CinematicId = "villager01"
+			});
+			model.Props.Add(new EncounterPropModel
+			{
+				Id = "forest_deco_generic_barrel_1x1_03_1",
+				PrefabName = "forest_deco_generic_barrel_1x1_03",
+				CinematicIds = "explosive_barrel"
+			});
+
+			Assert.True(EncounterFileModel.TryParse(model.ToJson(), out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal("boss", parsed.Combatants[0].CinematicId);
+			Assert.Equal("boss|leader", parsed.Combatants[0].CinematicIds);
+			Assert.Equal("villager01", parsed.Decorations[0].CinematicId);
+			Assert.Equal(string.Empty, parsed.Decorations[0].CinematicIds);
+			Assert.Equal(string.Empty, parsed.Props[0].CinematicId);
+			Assert.Equal("explosive_barrel", parsed.Props[0].CinematicIds);
+		}
+
+		[Fact]
+		public void CinematicTagsRoundTrip_DefaultToEmptyWhenUnset()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Combatants.Add(new EncounterCombatantModel
+			{
+				Id = "goblin_1",
+				Side = EncounterFileModel.BadSide,
+				Source = EncounterFileModel.SourceUnit,
+				UnitId = "Goblin"
+			});
+
+			string json = model.ToJson();
+			Assert.DoesNotContain("cinematicId", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal(string.Empty, parsed.Combatants[0].CinematicId);
+			Assert.Equal(string.Empty, parsed.Combatants[0].CinematicIds);
+		}
+
+		[Fact]
+		public void PropRotationRoundTrip_SurvivesToJsonAndBack()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Props.Add(new EncounterPropModel
+			{
+				Id = "forest_deco_generic_barrel_1x1_03_1_child",
+				PrefabName = "forest_deco_generic_barrel_1x1_02",
+				X = 3.5f,
+				Y = -1.25f,
+				RotX = 12.5f,
+				RotY = -45f,
+				RotZ = 90f,
+			});
+
+			Assert.True(EncounterFileModel.TryParse(model.ToJson(), out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal(12.5f, parsed.Props[0].RotX);
+			Assert.Equal(-45f, parsed.Props[0].RotY);
+			Assert.Equal(90f, parsed.Props[0].RotZ);
+		}
+
+		[Fact]
+		public void PropRotationRoundTrip_DefaultsToZeroWhenUnset()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Props.Add(new EncounterPropModel
+			{
+				Id = "forest_deco_generic_barrel_1x1_03_1",
+				PrefabName = "forest_deco_generic_barrel_1x1_03",
+			});
+
+			string json = model.ToJson();
+			Assert.DoesNotContain("rotX", json);
+			Assert.DoesNotContain("rotY", json);
+			Assert.DoesNotContain("rotZ", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal(0f, parsed.Props[0].RotX);
+			Assert.Equal(0f, parsed.Props[0].RotY);
+			Assert.Equal(0f, parsed.Props[0].RotZ);
+		}
+
+		[Fact]
+		public void SpawnConfigRoundTrip_SurvivesOnCombatantAndDecoration()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Combatants.Add(new EncounterCombatantModel
+			{
+				Id = "orcarcher_1",
+				Side = EncounterFileModel.BadSide,
+				Source = EncounterFileModel.SourceUnit,
+				UnitId = "OrcArcher",
+				ForcedStates = "IS_INVISIBLE|IGNORE_TARGETING",
+				InitiativeModifierCircumstance = 12.5f,
+				IsLegendSpawn = true
+			});
+			model.Decorations.Add(new EncounterDecorationModel
+			{
+				Id = "humanmalevillagera_1",
+				UnitId = "HumanMaleVillagerA",
+				Col = 14,
+				Row = 17,
+				ForcedStates = "NON_TARGETABLE",
+				InitiativeModifierCircumstance = -3f
+			});
+
+			Assert.True(EncounterFileModel.TryParse(model.ToJson(), out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal("IS_INVISIBLE|IGNORE_TARGETING", parsed.Combatants[0].ForcedStates);
+			Assert.Equal(12.5f, parsed.Combatants[0].InitiativeModifierCircumstance);
+			Assert.True(parsed.Combatants[0].IsLegendSpawn);
+			Assert.Equal("NON_TARGETABLE", parsed.Decorations[0].ForcedStates);
+			Assert.Equal(-3f, parsed.Decorations[0].InitiativeModifierCircumstance);
+		}
+
+		[Fact]
+		public void SpawnConfigRoundTrip_DefaultsWhenUnset()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Combatants.Add(new EncounterCombatantModel
+			{
+				Id = "goblin_1",
+				Side = EncounterFileModel.BadSide,
+				Source = EncounterFileModel.SourceUnit,
+				UnitId = "Goblin"
+			});
+
+			string json = model.ToJson();
+			Assert.DoesNotContain("forcedStates", json);
+			Assert.DoesNotContain("initiativeModifierCircumstance", json);
+			Assert.DoesNotContain("isLegendSpawn", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal(string.Empty, parsed.Combatants[0].ForcedStates);
+			Assert.Null(parsed.Combatants[0].InitiativeModifierCircumstance);
+			Assert.False(parsed.Combatants[0].IsLegendSpawn);
+		}
+
+		[Fact]
+		public void VariantRoundTrip_SurvivesToJsonAndBack()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Variants.Add(new EncounterVariantModel
+			{
+				Id = "variant_1",
+				Name = "path=woods",
+				Chance = 0.5f,
+				QuestContext = "path=woods",
+				DarknessMin = 1,
+				DarknessMax = 3,
+				NotInQuest = true
+			});
+			model.Combatants.Add(new EncounterCombatantModel
+			{
+				Id = "orcarcher_1",
+				Side = EncounterFileModel.BadSide,
+				Source = EncounterFileModel.SourceUnit,
+				UnitId = "OrcArcher",
+				VariantId = "variant_1"
+			});
+			model.Decorations.Add(new EncounterDecorationModel
+			{
+				Id = "humanmalevillagera_1",
+				UnitId = "HumanMaleVillagerA",
+				Col = 14,
+				Row = 17,
+				VariantId = "variant_1"
+			});
+
+			string json = model.ToJson();
+			Assert.DoesNotContain("variantGroups", json);
+			Assert.DoesNotContain("variantGroupId", json);
+			Assert.Contains("\"rules\"", json);
+			Assert.Contains("\"type\": \"chance\"", json);
+			Assert.Contains("\"type\": \"questContext\"", json);
+			Assert.Contains("\"type\": \"darkness\"", json);
+			Assert.Contains("\"type\": \"notInQuest\"", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Single(parsed.Variants);
+			Assert.Equal("variant_1", parsed.Variants[0].Id);
+			Assert.Equal("path=woods", parsed.Variants[0].Name);
+			Assert.Null(parsed.Variants[0].Chance);
+			Assert.Null(parsed.Variants[0].Weight);
+			Assert.Equal(string.Empty, parsed.Variants[0].QuestContext);
+			List<EncounterSpawnRule> rules = parsed.Variants[0].Rules;
+			Assert.Equal(4, rules.Count);
+			Assert.Equal(EncounterSpawnRule.TypeNotInQuest, rules[0].Type);
+			Assert.True(rules[0].NotInQuest);
+			Assert.Equal(EncounterSpawnRule.TypeQuestContext, rules[1].Type);
+			Assert.Equal("path=woods", rules[1].QuestContext);
+			Assert.Equal(EncounterSpawnRule.TypeDarkness, rules[2].Type);
+			Assert.Equal(1, rules[2].DarknessMin);
+			Assert.Equal(3, rules[2].DarknessMax);
+			Assert.Equal(EncounterSpawnRule.TypeChance, rules[3].Type);
+			Assert.Equal(0.5f, rules[3].Chance);
+			Assert.Equal("variant_1", parsed.Combatants[0].VariantId);
+			Assert.Equal("variant_1", parsed.Decorations[0].VariantId);
+			Assert.Empty(parsed.VariantGroups);
+		}
+
+		[Fact]
+		public void VariantRoundTrip_KeepsWeight()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Variants.Add(new EncounterVariantModel { Id = "variant_a", Weight = 7 });
+			model.Variants.Add(new EncounterVariantModel { Id = "variant_b", Weight = 10 });
+			string json = model.ToJson();
+			Assert.Contains("\"weight\": 7", json);
+			Assert.Contains("\"weight\": 10", json);
+			Assert.Contains("\"schemaVersion\": 26", json);
+			Assert.Contains("\"type\": \"weight\"", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal(7, EncounterSpawnRule.Find(parsed.Variants[0].Rules, EncounterSpawnRule.TypeWeight).Weight);
+			Assert.Equal(10, EncounterSpawnRule.Find(parsed.Variants[1].Rules, EncounterSpawnRule.TypeWeight).Weight);
+			Assert.Null(parsed.Variants[0].Weight);
+			Assert.Equal(26, parsed.SchemaVersion);
+		}
+
+		[Fact]
+		public void VariantLoad_MigratesV21FlatFieldsIntoRules()
+		{
+			string json = "{\n  \"schemaVersion\": 21,\n  \"template\": \"fighttesterempty\",\n"
+				+ "  \"combatants\": [],\n  \"variants\": [\n"
+				+ "    { \"id\": \"variant_a\", \"chance\": 0.5, \"questContext\": \"path=woods\" },\n"
+				+ "    { \"id\": \"variant_b\", \"weight\": 7, \"chance\": 0.9 }\n"
+				+ "  ]\n}\n";
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal(2, parsed.Variants.Count);
+			List<EncounterSpawnRule> first = parsed.Variants[0].Rules;
+			Assert.Equal(EncounterSpawnRule.TypeQuestContext, first[0].Type);
+			Assert.Equal("path=woods", first[0].QuestContext);
+			Assert.Equal(EncounterSpawnRule.TypeChance, first[1].Type);
+			Assert.Equal(0.5f, first[1].Chance);
+			Assert.Null(parsed.Variants[0].Chance);
+			List<EncounterSpawnRule> second = parsed.Variants[1].Rules;
+			Assert.Single(second);
+			Assert.Equal(EncounterSpawnRule.TypeWeight, second[0].Type);
+			Assert.Equal(7, second[0].Weight);
+		}
+
+		[Fact]
+		public void CombatantRulesRoundTrip_KeepsUnitRules()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Combatants.Add(new EncounterCombatantModel
+			{
+				Id = "raider_1",
+				Side = EncounterFileModel.BadSide,
+				Source = EncounterFileModel.SourceUnit,
+				UnitId = "BanditRaider",
+				Rules =
+				{
+					new EncounterSpawnRule
+					{
+						Id = "rule_chance_1",
+						Type = EncounterSpawnRule.TypeChance,
+						Chance = 0.25f
+					},
+					new EncounterSpawnRule
+					{
+						Id = "rule_questcontext_1",
+						Type = EncounterSpawnRule.TypeQuestContext,
+						QuestContext = "variant=1"
+					}
+				}
+			});
+			string json = model.ToJson();
+			Assert.Contains("\"type\": \"chance\"", json);
+			Assert.Contains("\"questContext\": \"variant=1\"", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal(2, parsed.Combatants[0].Rules.Count);
+			Assert.Equal(EncounterSpawnRule.TypeChance, parsed.Combatants[0].Rules[0].Type);
+			Assert.Equal(0.25f, parsed.Combatants[0].Rules[0].Chance);
+			Assert.Equal("variant=1", parsed.Combatants[0].Rules[1].QuestContext);
+		}
+
+		[Fact]
+		public void VariantRoundTrip_DefaultsToEmptyWhenUnset()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Combatants.Add(new EncounterCombatantModel
+			{
+				Id = "goblin_1",
+				Side = EncounterFileModel.BadSide,
+				Source = EncounterFileModel.SourceUnit,
+				UnitId = "Goblin"
+			});
+
+			string json = model.ToJson();
+			Assert.DoesNotContain("variantId", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal(string.Empty, parsed.Combatants[0].VariantId);
+			Assert.Empty(parsed.Variants);
+			Assert.Empty(parsed.VariantGroups);
+		}
+
+		[Fact]
+		public void V19VariantGroups_MigrateOntoNamedVariants()
+		{
+			const string json = @"{
+  ""schemaVersion"": 19,
+  ""template"": ""fighttesterempty"",
+  ""combatants"": [
+    { ""id"": ""orcarcher_1"", ""side"": ""BadSide"", ""source"": ""unit"", ""unitId"": ""OrcArcher"", ""variantGroupId"": ""variant_1"" }
+  ],
+  ""variantGroups"": [
+    { ""id"": ""variant_1"", ""memberIds"": ""orcarcher_1|orcwarrior_2"", ""activeId"": ""orcarcher_1"" }
+  ]
+}";
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Empty(parsed.VariantGroups);
+			Assert.Single(parsed.Variants);
+			Assert.Equal("variant_1", parsed.Variants[0].Id);
+			Assert.Equal("variant_1", parsed.Combatants[0].VariantId);
+		}
+
+		[Fact]
+		public void LockedRoundTrip_SurvivesToJsonAndBack()
+		{
+			EncounterFileModel file = EncounterFileModel.CreateEmpty();
+			file.Template = "combat_banditambush";
+			file.Locked = true;
+			string json = file.ToJson();
+			Assert.Contains("\"locked\": true", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.True(parsed.Locked);
+		}
+
+		[Fact]
 		public void EmptyRoundTrip_DefaultsExplorationOff()
 		{
 			EncounterFileModel empty = EncounterFileModel.CreateEmpty();
 			string json = empty.ToJson();
 			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
 			Assert.Null(error);
-			Assert.Equal(14, EncounterFileModel.CurrentSchemaVersion);
+			Assert.Equal(26, EncounterFileModel.CurrentSchemaVersion);
 			Assert.False(parsed.Exploration);
+			Assert.False(parsed.Locked);
+			Assert.Contains("\"locked\": false", json);
 			Assert.Equal(EncounterFileModel.DefaultAggroRadiusValue, parsed.DefaultAggroRadius);
 			Assert.Contains("\"exploration\": false", json);
 			Assert.Contains("\"defaultAggroRadius\": " + EncounterFileModel.DefaultAggroRadiusValue, json);
+			Assert.Empty(parsed.Pockets);
 			Assert.Empty(parsed.Triggers);
 			Assert.Empty(parsed.TriggerCells);
+			Assert.Contains("\"pockets\": []", json);
 			Assert.Contains("\"triggers\": []", json);
 			Assert.Contains("\"triggerCells\": []", json);
+			Assert.Contains("\"music\": \"\"", json);
+			Assert.Equal(string.Empty, parsed.Music);
 		}
 
 		[Fact]
@@ -254,7 +628,7 @@ namespace LokrModding.Tests.Lab
 		{
 			EncounterFileModel model = EncounterFileModel.CreateEmpty();
 			model.Exploration = true;
-			model.Triggers.Add(new EncounterTriggerModel { Id = "gate_trigger", PocketKey = "guards" });
+			model.Triggers.Add(new EncounterTriggerModel { Id = "gate_trigger", PocketKey = "guards", Music = "music/gate.wav" });
 			model.TriggerCells.Add(new EncounterHexTrigger { Col = 3, Row = 4, TriggerId = "gate_trigger" });
 			model.TriggerCells.Add(new EncounterHexTrigger { Col = 3, Row = 5, TriggerId = "gate_trigger" });
 			model.Combatants.Add(new EncounterCombatantModel
@@ -271,11 +645,26 @@ namespace LokrModding.Tests.Lab
 			Assert.Single(parsed.Triggers);
 			Assert.Equal("gate_trigger", parsed.Triggers[0].Id);
 			Assert.Equal("guards", parsed.Triggers[0].PocketKey);
+			Assert.Equal(string.Empty, parsed.Triggers[0].Music);
 			Assert.Equal(2, parsed.TriggerCells.Count);
 			Assert.Equal("gate_trigger", parsed.TriggerCells[0].TriggerId);
 			Assert.Equal(3, parsed.TriggerCells[0].Col);
 			Assert.Equal(4, parsed.TriggerCells[0].Row);
 			Assert.Equal("gate_trigger", parsed.Combatants[0].TriggerId);
+			Assert.Single(parsed.Pockets);
+			Assert.Equal("guards", parsed.Pockets[0].Id);
+			Assert.Equal("music/gate.wav", parsed.Pockets[0].Music);
+		}
+
+		[Fact]
+		public void MusicRoundTrip_KeepsEncounterCue()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Music = "music/open.wav";
+			Assert.True(EncounterFileModel.TryParse(model.ToJson(), out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal("music/open.wav", parsed.Music);
+			Assert.Contains("\"music\": \"music/open.wav\"", model.ToJson());
 		}
 
 		[Fact]
@@ -285,6 +674,185 @@ namespace LokrModding.Tests.Lab
 			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
 			Assert.Null(error);
 			Assert.Empty(parsed.Triggers);
+		}
+
+		[Fact]
+		public void TryParse_V23WithoutCinematics_DefaultsEmpty()
+		{
+			string json = "{\n  \"schemaVersion\": 23,\n  \"template\": \"fighttesterempty\",\n"
+				+ "  \"music\": \"\",\n  \"combatants\": []\n}\n";
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Empty(parsed.Cinematics);
+			Assert.Equal(string.Empty, parsed.OnStartCinematic);
+		}
+
+		[Fact]
+		public void TryParse_V24WithoutPockets_SynthesizesFromTriggerPocketKey()
+		{
+			string json = "{\n  \"schemaVersion\": 24,\n  \"template\": \"fighttesterempty\",\n"
+				+ "  \"triggers\": [ { \"id\": \"gate\", \"pocketKey\": \"island\", \"music\": \"music/gate.wav\", \"cinematic\": \"intro\" } ],\n"
+				+ "  \"combatants\": []\n}\n";
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Single(parsed.Pockets);
+			Assert.Equal("island", parsed.Pockets[0].Id);
+			Assert.Equal("music/gate.wav", parsed.Pockets[0].Music);
+			Assert.Equal("intro", parsed.Pockets[0].Cinematic);
+			Assert.Equal(string.Empty, parsed.Triggers[0].Music);
+			Assert.Equal(string.Empty, parsed.Triggers[0].Cinematic);
+		}
+
+		[Fact]
+		public void PocketsRoundTrip_KeepsIdMusicAndCinematic()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Pockets.Add(new EncounterPocketModel
+			{
+				Id = "island",
+				Music = "music/island.wav",
+				Cinematic = "reveal"
+			});
+			Assert.True(EncounterFileModel.TryParse(model.ToJson(), out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Single(parsed.Pockets);
+			Assert.Equal("island", parsed.Pockets[0].Id);
+			Assert.Equal("music/island.wav", parsed.Pockets[0].Music);
+			Assert.Equal("reveal", parsed.Pockets[0].Cinematic);
+			Assert.Contains("\"pockets\": [", model.ToJson());
+		}
+
+		[Fact]
+		public void CinematicsRoundTrip_KeepsStepTreeOnStartAndTriggerReference()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.OnStartCinematic = "intro";
+			model.Triggers.Add(new EncounterTriggerModel { Id = "gate", Cinematic = "boss_reveal" });
+			model.Cinematics.Add(new EncounterCinematicModel
+			{
+				Id = "intro",
+				Steps = new List<EncounterCinematicStep>
+				{
+					new EncounterCinematicStep
+					{
+						Kind = EncounterCinematicStep.KindSequence,
+						Children = new List<EncounterCinematicStep>
+						{
+							new EncounterCinematicStep
+							{
+								Kind = EncounterCinematicStep.KindMove,
+								Actor = "hero:1",
+								DCol = -2,
+								DRow = 1,
+								Running = true
+							},
+							new EncounterCinematicStep
+							{
+								Kind = EncounterCinematicStep.KindComment,
+								Actor = "cinematic:villager",
+								Text = "Help!",
+								Seconds = 2.5f,
+								CommentId = "abc123"
+							}
+						}
+					},
+					new EncounterCinematicStep { Kind = EncounterCinematicStep.KindCurtain, Visible = true },
+					new EncounterCinematicStep { Kind = EncounterCinematicStep.KindStartFight }
+				}
+			});
+			model.Cinematics.Add(new EncounterCinematicModel { Id = "boss_reveal" });
+
+			string json = model.ToJson();
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal("intro", parsed.OnStartCinematic);
+			Assert.Equal(string.Empty, parsed.Triggers[0].Cinematic);
+			Assert.Equal(2, parsed.Cinematics.Count);
+
+			EncounterCinematicModel intro = parsed.Cinematics[0];
+			Assert.Equal("intro", intro.Id);
+			Assert.Equal(3, intro.Steps.Count);
+
+			EncounterCinematicStep sequence = intro.Steps[0];
+			Assert.Equal(EncounterCinematicStep.KindSequence, sequence.Kind);
+			Assert.Equal(2, sequence.Children.Count);
+
+			EncounterCinematicStep move = sequence.Children[0];
+			Assert.Equal(EncounterCinematicStep.KindMove, move.Kind);
+			Assert.Equal("hero:1", move.Actor);
+			Assert.Equal(-2, move.DCol);
+			Assert.Equal(1, move.DRow);
+			Assert.False(move.Absolute);
+			Assert.True(move.Running);
+
+			EncounterCinematicStep comment = sequence.Children[1];
+			Assert.Equal(EncounterCinematicStep.KindComment, comment.Kind);
+			Assert.Equal("cinematic:villager", comment.Actor);
+			Assert.Equal("Help!", comment.Text);
+			Assert.Equal(2.5f, comment.Seconds);
+			Assert.Equal("abc123", comment.CommentId);
+
+			EncounterCinematicStep curtain = intro.Steps[1];
+			Assert.Equal(EncounterCinematicStep.KindCurtain, curtain.Kind);
+			Assert.True(curtain.Visible);
+
+			Assert.Equal(EncounterCinematicStep.KindStartFight, intro.Steps[2].Kind);
+			Assert.Empty(parsed.Cinematics[1].Steps);
+		}
+
+		[Fact]
+		public void CinematicsRoundTrip_KeepsAbsoluteMoveTarget()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Cinematics.Add(new EncounterCinematicModel
+			{
+				Id = "intro",
+				Steps = new List<EncounterCinematicStep>
+				{
+					new EncounterCinematicStep
+					{
+						Kind = EncounterCinematicStep.KindMove,
+						Actor = EncounterCinematicMoveRules.TriggerId,
+						Absolute = true,
+						Col = 12,
+						Row = 8,
+						Running = true
+					}
+				}
+			});
+
+			string json = model.ToJson();
+			Assert.Contains("\"absolute\": true", json);
+			Assert.Contains("\"col\": 12", json);
+			Assert.DoesNotContain("\"dCol\"", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			EncounterCinematicStep move = parsed.Cinematics[0].Steps[0];
+			Assert.True(move.Absolute);
+			Assert.Equal(12, move.Col);
+			Assert.Equal(8, move.Row);
+			Assert.Equal("trigger", move.Actor);
+			Assert.True(move.Running);
+		}
+
+		[Fact]
+		public void CommentStep_CommentIdDefaultsToEmptyWhenUnset()
+		{
+			EncounterFileModel model = EncounterFileModel.CreateEmpty();
+			model.Cinematics.Add(new EncounterCinematicModel
+			{
+				Id = "intro",
+				Steps = new List<EncounterCinematicStep>
+				{
+					new EncounterCinematicStep { Kind = EncounterCinematicStep.KindComment, Text = "Hi" }
+				}
+			});
+
+			string json = model.ToJson();
+			Assert.DoesNotContain("commentId", json);
+			Assert.True(EncounterFileModel.TryParse(json, out EncounterFileModel parsed, out string error));
+			Assert.Null(error);
+			Assert.Equal(string.Empty, parsed.Cinematics[0].Steps[0].CommentId);
 		}
 
 		[Fact]

@@ -139,6 +139,10 @@ namespace LokrModding.Tests.Lab
 			Assert.Equal("Template", title);
 			Assert.Contains("combat_bridge", body);
 			Assert.Contains("GoodSide", AbilityHoverCopy.Format("encounter.combatant.Side", null, out _));
+			Assert.Contains("STUNNED", AbilityHoverCopy.Format("encounter.combatant.ForcedStates", null, out _));
+			Assert.Contains("rotX", AbilityHoverCopy.Format("encounter.prop.Rotation", null, out _));
+			Assert.Contains("slot 99", AbilityHoverCopy.Format("adventure.play.Start", null, out string playTitle));
+			Assert.Equal("Start Play", playTitle);
 		}
 	}
 }

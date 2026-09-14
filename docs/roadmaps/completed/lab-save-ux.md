@@ -16,12 +16,11 @@ See also [roadmaps/README.md](../README.md).
 
 [LabSaveUx.cs](../../../LokrLab/Shell/LabSaveUx.cs) owns dirty chrome:
 
-- Animator `CaptureBeforeChange`, Ability form/card edits, and (since
-  2026-08-17) Character Properties field edits all set `session.IsDirty`
+- Animator `CaptureBeforeChange`, Ability form/card edits, Character
+  Properties field edits, and alias-list edits all set `session.IsDirty`
   instead of writing through — see
-  [`CharacterProfileService.MarkDirtyAndRefresh`](../../../LokrLab/Character/Editor/General/CharacterProfileService.cs).
-  Aliases (`LabAliasesInspector`) still write through and do not use the
-  flag.
+  [`CharacterProfileService.MarkDirtyAndRefresh`](../../../LokrLab/Character/Editor/General/CharacterProfileService.cs)
+  and [`LabAliasesDraft`](../../../LokrLab/Shared/LabAliasesDraft.cs).
 - File → Save and Ctrl+S call the same write path as Animator Save /
   Ability Save, then clear dirty.
 - The LoKR Lab title on the menu bar (right of File / Edit / View / Help)

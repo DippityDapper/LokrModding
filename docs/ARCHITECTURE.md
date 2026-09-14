@@ -11,7 +11,7 @@ Game (Ironhide.Legends)  ← Harmony patches
         ↑
    LokrCharacterLoader  ← CharacterAPI, CustomRigLoader, live reload
         ↑
-   LokrModMenu  ← ModMenuAPI, global hotkey (BackQuote / optional F3)
+   LokrModMenu  ← ModMenuAPI, global hotkey (BackQuote / optional F2)
         ↑
    LokrLabApi  ← editor contracts (project types, session, menus)
         ↑
@@ -60,7 +60,7 @@ The **runtime character/content-loading layer**. Owns every Harmony patch that t
 
 **Provides:**
 - `CharacterAPI` — public extension point for other plugins to add/override character content without re-patching base-game methods
-- Built-in content sources: hero roster, unit definitions, abilities, portraits (6 slots), ability icons, sounds (3 event types), localization, Lua scripts, state-visual-effects
+- Built-in content sources: hero roster, unit definitions, abilities, portraits (6 slots), ability icons, sounds (3 event types), localization, custom languages beyond the base game's 16, Lua scripts, state-visual-effects
 - Custom rig loading (`CustomRigLoader`) — builds mod skeleton/animation rigs from `rig/rig.json` + part PNGs at runtime
 - **Live reload** (`CharacterAPI.ReloadLabContent`, `ContentReloader`, `MetagameHeroReloader`) — refresh mod content without restarting the game
 - Resolver-chain pattern for all art assets (portraits, sounds, rigs)
@@ -113,7 +113,7 @@ The **in-game editor suite** — host shell plus Character, Ability, and Encount
 
 ### `LokrModMenu` — Global Mod Menu
 
-**Hotkey-driven popup** listing registered mod tools. Primary binding: **BackQuote (`)** (Linux/Proton-friendly); optional bare **F3** via config.
+**Hotkey-driven popup** listing registered mod tools. Primary binding: **BackQuote (`)** (Linux/Proton-friendly); optional bare **F2** via config. F3 is left for SRDebugger.
 
 **Provides:**
 - `ModMenuAPI.RegisterButton` / `RegisterSubmenu` — extension points for other plugins

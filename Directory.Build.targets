@@ -8,6 +8,7 @@
       <DeployFiles Include="$(OutputPath)$(AssemblyName).pdb" Condition="Exists('$(OutputPath)$(AssemblyName).pdb')" />
       <PluginPlaceholderFiles Include="$(MSBuildProjectDirectory)\Placeholders\**\*" />
       <PluginSidecarFiles Include="$(MSBuildProjectDirectory)\Sidecars\**\*" />
+      <PluginResourceFiles Include="$(MSBuildProjectDirectory)\Resources\**\*" />
     </ItemGroup>
     <MakeDir Directories="$(GameDir)\BepInEx\plugins\$(AssemblyName)" />
     <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(GameDir)\BepInEx\plugins\$(AssemblyName)" SkipUnchangedFiles="false" />
@@ -21,6 +22,11 @@
       DestinationFiles="@(PluginSidecarFiles->'$(GameDir)\BepInEx\plugins\$(AssemblyName)\Sidecars\%(RecursiveDir)%(Filename)%(Extension)')"
       SkipUnchangedFiles="false"
       Condition="'@(PluginSidecarFiles)' != ''" />
+    <Copy
+      SourceFiles="@(PluginResourceFiles)"
+      DestinationFiles="@(PluginResourceFiles->'$(GameDir)\BepInEx\plugins\$(AssemblyName)\Resources\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="false"
+      Condition="'@(PluginResourceFiles)' != ''" />
   </Target>
 
 </Project>

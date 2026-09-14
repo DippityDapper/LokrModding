@@ -15,8 +15,8 @@
 #   2. Builds <PluginName>/<PluginName>.csproj in Release config. This also
 #      runs DeployToBepInEx (Directory.Build.targets), same as any other
 #      build, so your live BepInEx/plugins/ install gets refreshed too.
-#   3. Packages the same dll/pdb/Placeholders/Sidecars layout the deploy step
-#      writes into dist/<PluginName>-v<version>.zip.
+#   3. Packages the same dll/pdb/Placeholders/Sidecars/Resources layout the
+#      deploy step writes into dist/<PluginName>-v<version>.zip.
 #   4. Creates a GitHub Release on DippityDapper/<PluginName> at tag
 #      v<version>, attaching the zip, with auto-generated release notes.
 #
@@ -99,6 +99,7 @@ cp "$DLL" "$PKG_DIR/"
 [ -f "$PDB" ] && cp "$PDB" "$PKG_DIR/"
 [ -d "$PLUGIN_DIR/Placeholders" ] && cp -r "$PLUGIN_DIR/Placeholders" "$PKG_DIR/"
 [ -d "$PLUGIN_DIR/Sidecars" ] && cp -r "$PLUGIN_DIR/Sidecars" "$PKG_DIR/"
+[ -d "$PLUGIN_DIR/Resources" ] && cp -r "$PLUGIN_DIR/Resources" "$PKG_DIR/"
 
 DIST_DIR="$ROOT_DIR/dist"
 mkdir -p "$DIST_DIR"

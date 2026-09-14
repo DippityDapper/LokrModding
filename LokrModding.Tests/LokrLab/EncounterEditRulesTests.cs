@@ -61,6 +61,29 @@ namespace LokrModding.Tests.Lab
 				EncounterEditRules.CanPlace(file, combatant, 7, 11, 24, 24, isPassable: false));
 		}
 
+		[Fact]
+		public void CanPlace_SameVariantGroupHex_Succeeds()
+		{
+			EncounterFileModel file = EncounterFileModel.CreateEmpty();
+			EncounterCombatantModel active = Placed("orcarcher_1", 12, 16);
+			EncounterCombatantModel inactive = Placed("orcwarrior_2", 8, 8);
+			active.VariantId = "variant_1";
+			inactive.VariantId = "variant_1";
+			file.Combatants.Add(active);
+			file.Combatants.Add(inactive);
+			file.Variants.Add(new EncounterVariantModel { Id = "variant_1" });
+			Assert.Null(EncounterEditRules.CanPlace(file, inactive, 12, 16, 24, 24));
+		}
+
+		[Fact]
+		[Trait("Issue", "encounter-setup-shows-fight-hud")]
+		public void ShouldSkipInitiativeLayout_WhenNoPortraits()
+		{
+			Assert.True(EncounterEditRules.ShouldSkipInitiativeLayout(0));
+			Assert.True(EncounterEditRules.ShouldSkipInitiativeLayout(-1));
+			Assert.False(EncounterEditRules.ShouldSkipInitiativeLayout(1));
+		}
+
 		private static EncounterCombatantModel Placed(string id, int col, int row)
 		{
 			return new EncounterCombatantModel

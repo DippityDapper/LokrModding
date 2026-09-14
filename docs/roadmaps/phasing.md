@@ -1,6 +1,6 @@
 # Suggested phasing
 
-**Last updated:** 2026-08-17
+**Last updated:** 2026-08-18
 
 See [full-port/README.md](completed/full-port/README.md) for how a full port folds into this
 order — [priorities.md](completed/full-port/priorities.md) gives its own priority list.
@@ -52,10 +52,11 @@ order — [priorities.md](completed/full-port/priorities.md) gives its own prior
    [vanilla-ability-edit.md](completed/vanilla-ability-edit.md) is
    **complete** (Phases 1–5 confirmed in-game 2026-08-17).
    [vanilla-encounter-edit.md](started/vanilla-encounter-edit.md) is
-   **started** (Phase 1 import-spike research in progress). Custom
-   scripting and Custom Adventures stay on
-   [extensions.md](not-started/extensions.md) (quest / map authoring,
-   not one-room override).
+   **started** (Phases 1–5 confirmed in-game 2026-08-17). Custom
+   scripting stays on
+   [extensions.md](not-started/extensions.md). Custom Adventures is
+   [adventure-creator.md](started/adventure-creator.md) (Phase 1a–1i
+   research done; Phase 2 design gate next).
 
 ---
 

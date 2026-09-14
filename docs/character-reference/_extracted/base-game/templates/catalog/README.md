@@ -9,7 +9,8 @@ the 610 `EncounterBkgDefinition` files back into git.
 | File | What |
 |---|---|
 | `template-names.txt` | 610 prefab container names in the `templates` bundle |
-| `board-sizes.csv` | `hexWidth`, `hexHeight`, `boardState` count, `EncounterDefinition` byte size |
+| `board-sizes.csv` | `hexWidth`, `hexHeight`, `boardState` count, `EncounterDefinition` byte size, `encounterDefCount` (byte-size heuristic — superseded by `variant-counts.csv`) |
+| `variant-counts.csv` | Serialized `encounterDefinitions` / `encounterBkgDefinitions` / `encounterWallDefinitions` Array sizes for all 610 rooms (Encounter Creator Phase 23). All 610 are 1 / 1 / 0. |
 | `fighttesterempty-EncounterDefinition.txt` | Empty spawn lists (v1 host) |
 | `fighttesterempty-boardMetadata-head.txt` | 16x20 + first `boardState` cells |
 
@@ -27,6 +28,12 @@ DOTNET_ROLL_FORWARD=LatestMajor "$CLI" "$BUNDLE" \
 # Optional MonoBehaviour dumps (large; summarize then delete):
 # DOTNET_ROLL_FORWARD=LatestMajor "$CLI" "$BUNDLE" \
 #   -m export -t monobehaviour --filter-by-name EncounterBkgDefinition -o "$DEST/bkg"
+
+# Phase 23 variant-list sizes (dump EncounterTemplate, group by container, parse Array size):
+# DOTNET_ROLL_FORWARD=LatestMajor "$CLI" "$BUNDLE" \
+#   -m dump -t monoBehaviour --filter-by-name EncounterTemplate --load-all \
+#   --assembly-folder "$GAME/legends_Data/Managed" -g containerFull -f assetName_pathID \
+#   -o /tmp/lokr-encounter-templates
 ```
 
 `AssetBundleManager.LoadAsset<GameObject>("templates", name)` loads a

@@ -68,6 +68,15 @@ per-asset dumps.
 
 See [scenario/catalog/README.md](scenario/catalog/README.md).
 
+## quests-assigners/
+
+Catalog of vanilla adventure identity + assignment JSON (`Balance/Adventures/AdventuresConfig`,
+`Balance/QuestsAssigners/*`) plus two sample quest Lua files, for
+Adventure Creator Phases 1e–1i. Keep `catalog/` only — do not commit the
+full per-campaign assigner files.
+
+See [quests-assigners/catalog/README.md](quests-assigners/catalog/README.md).
+
 ## resources/
 
 Earlier filtered extracts (RLHeroes, enemies, unit stats). Still the source

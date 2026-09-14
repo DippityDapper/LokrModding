@@ -86,6 +86,10 @@
       <HintPath>$(GameDir)\legends_Data\Managed\UnityEngine.PhysicsModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.Physics2DModule">
+      <HintPath>$(GameDir)\legends_Data\Managed\UnityEngine.Physics2DModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine.GridModule">
       <HintPath>$(GameDir)\legends_Data\Managed\UnityEngine.GridModule.dll</HintPath>
       <Private>false</Private>

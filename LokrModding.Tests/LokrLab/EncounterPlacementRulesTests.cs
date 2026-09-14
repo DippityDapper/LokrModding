@@ -58,6 +58,45 @@ namespace LokrModding.Tests.Lab
 		}
 
 		[Fact]
+		public void DuplicateHexId_SameVariant_IsNotDuplicate()
+		{
+			EncounterFileModel file = EncounterFileModel.CreateEmpty();
+			EncounterCombatantModel active = PlacedUnit("orcarcher_1", 12, 16, "variant_1");
+			EncounterCombatantModel inactive = PlacedUnit("orcwarrior_2", 12, 16, "variant_1");
+			file.Combatants.Add(active);
+			file.Combatants.Add(inactive);
+			file.Variants.Add(new EncounterVariantModel { Id = "variant_1" });
+			Assert.Null(EncounterPlacementRules.DuplicateHexId(file, active));
+			Assert.Null(EncounterPlacementRules.DuplicateHexId(file, inactive));
+			Assert.Null(EncounterPlacementRules.Warning(file, active));
+		}
+
+		[Fact]
+		public void DuplicateHexId_UngroupedOnVariantHex_IsNotDuplicate()
+		{
+			EncounterFileModel file = EncounterFileModel.CreateEmpty();
+			EncounterCombatantModel assigned = PlacedUnit("orcarcher_1", 12, 16, "variant_1");
+			EncounterCombatantModel extra = PlacedUnit("goblin_3", 12, 16, string.Empty);
+			file.Combatants.Add(assigned);
+			file.Combatants.Add(extra);
+			file.Variants.Add(new EncounterVariantModel { Id = "variant_1" });
+			Assert.Null(EncounterPlacementRules.DuplicateHexId(file, assigned));
+			Assert.Null(EncounterPlacementRules.DuplicateHexId(file, extra));
+		}
+
+		[Fact]
+		public void DuplicateHexId_TwoUngrouped_IsDuplicate()
+		{
+			EncounterFileModel file = EncounterFileModel.CreateEmpty();
+			EncounterCombatantModel first = PlacedUnit("goblin_1", 12, 16, string.Empty);
+			EncounterCombatantModel second = PlacedUnit("goblin_2", 12, 16, string.Empty);
+			file.Combatants.Add(first);
+			file.Combatants.Add(second);
+			Assert.Equal("goblin_2", EncounterPlacementRules.DuplicateHexId(file, first));
+			Assert.Equal("goblin_1", EncounterPlacementRules.DuplicateHexId(file, second));
+		}
+
+		[Fact]
 		public void Warning_UnsetPlacement_IsSilent()
 		{
 			EncounterFileModel file = EncounterFileModel.CreateEmpty();
@@ -72,6 +111,20 @@ namespace LokrModding.Tests.Lab
 			Assert.True(EncounterPlacementRules.TryParseCoord("  ", out int? value));
 			Assert.False(value.HasValue);
 			Assert.False(EncounterPlacementRules.TryParseCoord("hex", out _));
+		}
+
+		private static EncounterCombatantModel PlacedUnit(string id, int col, int row, string variantId)
+		{
+			return new EncounterCombatantModel
+			{
+				Id = id,
+				Side = EncounterFileModel.BadSide,
+				Source = EncounterFileModel.SourceUnit,
+				UnitId = "OrcArcher",
+				Col = col,
+				Row = row,
+				VariantId = variantId
+			};
 		}
 	}
 }

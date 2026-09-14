@@ -1,7 +1,9 @@
 # Git repo structure and releases
 
-This solution is split across 10 private GitHub repos (all under the
-`DippityDapper` account) rather than one monorepo. This doc covers why,
+This solution is split across 10 GitHub repos (all under the
+`DippityDapper` account) rather than one monorepo. The hub and the eight
+plugin repos are public; `lokr-modding-docs` stays private (generated
+HTML that includes decompiled base-game reference). This doc covers why,
 how to set up a fresh clone, and how to cut a release.
 
 ---

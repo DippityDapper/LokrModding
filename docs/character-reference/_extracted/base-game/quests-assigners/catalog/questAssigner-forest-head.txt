@@ -1,0 +1,161 @@
+{
+    "adventures" : [
+        {
+            "id" : "forest",
+            "level" : 1,
+
+            "mapPrefab" : "MapContentZogMapWIP",
+            //"mapPrefab" : "MapContentTestVertical",
+
+            "defaultQuest": "rlDefault",
+            "defaultQuestGroup": "empty",
+            "defaultEmergentQuestGroup" : "allEmergents",
+            //"globalQuests" : ["darkness_cost", "check_defeat_when_all_injured", "count_steps_taken_in_map", "healing_when_walking_with_food_item"],
+            //"globalQuests" : ["darkness_cost", "check_defeat_when_all_injured", "count_steps_taken_in_map", "healing_when_walking_with_food_item","add_xp_when_exploring","check_darkness_rising", "darkness_effects", "fire_controller"],
+             "globalQuests" : ["add_xp_when_exploring", "count_steps_taken_in_map", "healing_when_walking_with_food_item", "basic_achievements", "asra_unlock_achievement"],
+            "emergentInterruptChance" : 0.75,
+            "mapOrientation" : "Horizontal",
+            "guild" : {
+                "food" : 9,
+                "loot" : 0    
+            },
+            "inventory" : [],
+
+            "newMapGenerationConfig" : {
+                "enabled" : true,
+                "roads" : [
+                    {
+                        "roadId" : "Ruta1",
+                        "nodes" : ["woods1","woods2","woods4","woods5","woods6","woods7","woods8"]
+                    },
+                    //{
+                      //  "roadId" : "Ruta2",
+                        //"nodes" : ["woods1","woods2","woods4","plains5","plains6","plains7","plains8"]
+                    //},
+                    {
+                        "roadId" : "Ruta2",
+                        "nodes" : ["plains1","plains2","plains4","plains5","plains7","plains8"]
+                    }//,
+                    //{
+                      //  "roadId" : "Ruta3",
+                       // "nodes" : ["plains1","plains2","plains3"]
+                    //},
+                    //{
+                       // "roadId" : "Ruta4",
+                       // "nodes" : ["woods1","woods2","woods3"]
+                    //}
+                ],
+                "rules" : [
+                    {
+                        "key" : [],
+                        "results" : [
+                            {
+                                "token" : "C",
+                                "chance" : 8
+                            },
+                            {
+                                "token" : "N",
+                                "chance" : 2
+                            },
+                            {
+                                "token" : "S",
+                                "chance" : 0
+                            }
+                        ]
+                    },
+                    {
+                        "key" : ["C"],
+                        "results" : [
+                           {
+                                "token" : "C",
+                                "chance" : 6
+                            },
+                            {
+                                "token" : "N",
+                                "chance" : 3
+                            },
+                            {
+                                "token" : "S",
+                                "chance" : 1
+                            }
+                        ]
+                    },
+                    {
+                        "key" : ["N"],
+                        "results" : [
+                           {
+                                "token" : "C",
+                                "chance" : 9
+                            },
+                            {
+                                "token" : "N",
+                                "chance" : 0
+                            },
+                            {
+                                "token" : "S",
+                                "chance" : 1
+                            }
+                        ]
+                    },
+                    {
+                        "key" : ["S"],
+                        "results" : [
+                           {
+                                "token" : "C",
+                                "chance" : 8
+                            },
+                            {
+                                "token" : "N",
+                                "chance" : 2
+                            },
+                            {
+                                "token" : "S",
+                                "chance" : 0
+                            }
+                        ]
+                    },
+                    {
+                        "key" : ["C","C"],
+                        "results" : [
+                           {
+                                "token" : "C",
+                                "chance" : 0
+                            },
+                            {
+                                "token" : "N",
+                                "chance" : 8
+                            },
+                            {
+                                "token" : "S",
+                                "chance" : 2
+                            }
+                        ]
+                    },
+                    {
+                        "key" : ["N", "N"],
+                        "results" : [
+                           {
+                                "token" : "C",
+                                "chance" : 8
+                            },
+                            {
+                                "token" : "N",
+                                "chance" : 0
+                            },
+                            {
+                                "token" : "S",
+                                "chance" : 2
+                            }
+                        ]
+                    },
+                    {
+                        "key" : ["N", "S"],
+                        "results" : [
+                           {
+                                "token" : "C",
+                                "chance" : 10
+                            },
+                            {
+                                "token" : "N",
+                                "chance" : 0
+    // ... rules continue; see adventure-creator.md Phase 1e for the rest

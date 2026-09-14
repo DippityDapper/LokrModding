@@ -62,7 +62,7 @@ In-game **editor suite** — host shell plus Character, Ability, and Encounter a
 Global mod menu popup and shared hotkey entry point. Other plugins register buttons/submenus via `ModMenuAPI`.
 
 **Key topics:**
-- [`overview.md`](../LokrModMenu/docs/overview.md) — hotkeys (BackQuote primary, optional F3), blocking overlays
+- [`overview.md`](../LokrModMenu/docs/overview.md) — hotkeys (BackQuote primary, optional F2), blocking overlays
 - [`classes.md`](../LokrModMenu/docs/classes.md) — `ModMenuAPI`, `ModMenuOverlay`, registration API
 
 ### [SimpleUI](../SimpleUI/docs/)

@@ -1,8 +1,8 @@
 # Encounter Creator
 
-**Status:** Started — Phase 17 (hero spawn points + Sandbox; schema v13) confirmed in-game 2026-08-17 (LokrLab 0.12.104). Phase 16a (exploration pockets, per-unit aggro radius, fight-end fence; schema v10) and Phase 16b (painted trigger regions with a catalog + pocket targeting + overlapping per-trigger hex sets; schema v12) both confirmed in-game 2026-08-16 (LokrLab 0.12.90 / 0.12.96). Phase 15 (Play camera bounds, schema v8) and Phase 14 (scenario props) both confirmed in-game 2026-08-16 (LokrLab 0.12.77 / 0.12.71). Combatants/Props visual catalogues in 0.12.75 (enemy kind-prefab exo; spritesheet-bundle prop thumbs). Phase 13 terrain catalog confirmed in-game 2026-08-16. Phase 12 floor-tile paint confirmed in-game 2026-08-16. Phase 11 grow-board confirmed in-game 2026-08-16.  
+**Status:** Started — Phase 17 (hero spawn points + Sandbox; schema v13) confirmed in-game 2026-08-17 (LokrLab 0.12.104). Phase 16a (exploration pockets, per-unit aggro radius, fight-end fence; schema v10) and Phase 16b (painted trigger regions with a catalog + pocket targeting + overlapping per-trigger hex sets; schema v12) both confirmed in-game 2026-08-16 (LokrLab 0.12.90 / 0.12.96). Phase 15 (Play camera bounds, schema v8) and Phase 14 (scenario props) both confirmed in-game 2026-08-16 (LokrLab 0.12.77 / 0.12.71). Combatants/Props visual catalogues in 0.12.75 (enemy kind-prefab exo; spritesheet-bundle prop thumbs). Phase 13 terrain catalog confirmed in-game 2026-08-16. Phase 12 floor-tile paint confirmed in-game 2026-08-16. Phase 11 grow-board confirmed in-game 2026-08-16. Phases 18–23 added 2026-08-17 — vanilla-fidelity capabilities (cinematic-id tagging, wall definitions, per-spawn config, sub-decorations, quest-variant tooling, variant/camera measurement) surfaced by [vanilla-encounter-edit.md](vanilla-encounter-edit.md) Phase 5's real-campaign crash chain, cataloged in [encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md). Phase 18 (cinematic-id tagging) confirmed in-game 2026-08-17 (0.12.127) — enemies/decorations now spawn at InitializeEncounter time (matching vanilla's own CreateUnit) instead of too late at Stage.StartFight, and are correctly tagged and visible throughout a locked room's opening cinematic. Phase 19 closed (dead wall-definition feature). Phases 20–21 done in 0.12.128–0.12.129 (not yet in-game confirmed). Phase 22 core mechanism done in 0.12.130 (same-hex `VariantGroup` + `ActiveId`; its originally planned Setup UI is superseded by Phase 25). Phase 23 done in 0.12.131 (610/610 rooms have one EncounterDefinition and one EncounterBkgDefinition; camera MeshFilter fallback). Phase 24 done in 0.12.131 (Setup inspector for cinematic ids / forcedStates / initiative / isLegendSpawn / prop rotation; not yet in-game confirmed). Phase 25 done in 0.12.133 (runtime variant rules, schema v20), confirmed in-game 2026-08-18. Phase 26 (trigger-driven WAV + vanilla MasterAudio music, schema v23) confirmed in-game 2026-08-21 (LokrLab 0.12.196) — Setup, Sandbox, Adventure Play, and locked campaign fights. Phase 27 (custom encounter scripting — `OnStart`/`OnEnd`/`OnLose`/`OnEndTurn`/dialogs on Lab-authored encounters) also raised 2026-08-18 — research only, no code; does not touch a locked vanilla room's own untouched Lua. **Direction updated 2026-08-19**: a snapshot-based, C#-native cinematic system, not raw Lua text — also a planned step toward [shared-encounter-runtime-api.md](../not-started/shared-encounter-runtime-api.md)'s unification goal (Sandbox as first caller, a reusable player/runtime for a later Adventure Play caller). **Trigger-activated cinematics required 2026-08-21**: the cinematic player/runtime must also hook Phase 16b's existing trigger fire moment, so triggers activate cinematics (same site Phase 26 uses for music — not a second detection path).  
 **Raised:** 2026-08-16  
-**Last updated:** 2026-08-17  
+**Last updated:** 2026-08-26 — Phase 29 confirmed in-game (LokrLab 0.12.261): already-there cinematic moves stay put; `nontrigger:N` plus `trigger` in a parallel block no longer double-books the starter.  
 **Owner:** LokrLab (suite). LokrLabApi stays contracts-only.
 
 A **separate project type** (`encounter`) in the LokrLab suite. The
@@ -150,7 +150,8 @@ A Lab project you can create, save, reopen, and Play:
 - Drawn / expandable boards, drag-in units/props, painted floor tiles,
   exploration-before-combat — **the target editor**; research in
   Phase 1b; not v1 even if the answer is yes.
-- Mid-fight waves or `encounterHelper` Lua.
+- Mid-fight waves. `encounterHelper` Lua stays out of v1 but has a
+  research-first phase now — see [Phase 27](#phase-27--custom-encounter-scripting-lua).
 - Custom win/lose beyond vanilla wipe.
 - Authoring obstacles / walls / backgrounds on a stock template (those
   are baked into the prefab). A later drawn-board phase may own
@@ -1387,9 +1388,1760 @@ In-game confirm (do not mark this phase done until these):
 
 ---
 
+## Phase 18 — Cinematic-id tagging
+
+**Status:** Confirmed in-game 2026-08-17 (LokrLab 0.12.127). Raised
+2026-08-17 at the user's request after
+[vanilla-encounter-edit.md](vanilla-encounter-edit.md) Phase 5's
+real-campaign confirm surfaced enemies invisible during a locked room's
+opening cinematic. Full background:
+[encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md)
+items 1–2.
+
+**Round 3 (in-game confirm):** after fixing the InitializeEncounter-time
+spawn timing (see below) and re-resolving the same room's hex
+collisions a second time (the fix from Phase 5's testing didn't carry
+over to a fresh re-import under a new project id), the user confirmed:
+"No more overlapping units. The cinematic plays with all units
+visible." All 20 combatants (4 heroes + 16 enemies) and both villager
+decorations render correctly and are visible throughout the opening
+cinematic. Also fixed as part of this: the old campaign-spawn code
+silently dropped any combatant landing on an already-occupied hex; the
+new InitializeEncounter-time code has no such check (matching vanilla's
+own CreateUnit, which never needed one), so a raw import with
+colliding positions now needs its hex collisions resolved before
+locking — not silently hidden by dropped spawns. Whether to keep this
+room's full 16-enemy raw import or prune it down is a separate,
+still-open authoring decision for the user, not a code issue.
+
+**Round 1 (0.12.125):** schema v16 adds `cinematicId`/`cinematicIds`
+to the three models; `VanillaEncounterImporter` captures both
+`LevelPieceConfig` keys on import; a new `EncounterCinematicTags.Apply`
+helper re-tags spawned entities via `EncounterDefinition.ConfigureCinematicIds`.
+In-game test: import/lock captured the tags correctly (confirmed by
+reading the actual `encounter.json`), but enemies/villagers were still
+invisible during the cinematic — no crash, no clue why.
+
+**Round 2 (0.12.126, diagnostics):** added `LogInfo`/`LogWarning` to
+`EncounterCinematicTags.Apply`. Retest showed **every tag applying
+successfully** (`"tagged '...' with '...'"` for all 8 enemies/villagers,
+no failures) — yet the cinematic's own "Could not find cinematicEntity"
+warnings for the exact same ids *still* fired. Comparing log line
+numbers directly settled it: the cinematic's failed lookups were at
+lines 244–258; this patch's successful tagging was at lines 267–281 —
+**the tagging was happening after the cinematic already looked and
+failed to find anything.**
+
+**Root cause, found by reading the actual decompiled source
+(`lokr-modding/ih-original/Ironhide.Legends/LevelManager.cs`,
+`CreateLevelFromFile`, and `EncounterDefinition.cs`):**
+`InitializeEncounter` — the method this whole track already hooks —
+does hero placement *and* `InstantiateEnemyTeam`/`InstantiateCinematicUnits`
+all together, synchronously, as part of `CreateLevelFromFile`. The
+OnStart cinematic doesn't run until much later, inside
+`LevelManager.StartEncounterFight`'s coroutine, and critically — that
+coroutine reaches the cinematic *before* it ever calls
+`Stage.StartFight()`. This track's enemy/decoration spawning was
+deferred to `Stage.StartFight` time on the assumption that `stage.board`
+wasn't ready yet at `InitializeEncounter` — true, but irrelevant: vanilla's
+own `EncounterDefinition.CreateUnit` doesn't touch `stage.board` at all.
+It builds each `Unit` from raw world position (`data.spawnPos + this.gridPos`)
+and calls `Stage.instance.AddUnit(unit)` directly; per-unit hex
+association happens automatically, later, for every unit in the scene
+regardless of when it was created, via `LevelManager.SetUnitsObstacleStatus`
+(called from `Start()`, after `CreateBoard`). So spawning before the
+board exists isn't a workaround — it's exactly what vanilla itself
+already does.
+
+**Fixed (0.12.127):** enemies and decorations are now spawned directly
+inside `EncounterCampaignOverridePatch`'s `InitializeEncounter` prefix,
+alongside heroes — a new `SpawnEnemiesAndDecorations`/`WorldPosition`
+pair mirrors `CreateUnit`'s world-position approach instead of reusing
+`SandboxRoster.SpawnAt`'s board/hex-based one. `EncounterCampaignSpawnPatch`
+(the `Stage.StartFight` patch) now only handles the InitiativeBar
+portrait fix, which was unrelated and already confirmed working — the
+now-redundant `EncounterRoster.SpawnCampaignEnemiesAndDecorations` was
+deleted. Also confirmed (in the same decompiled read) a genuine,
+independent base-game bug: `InitializeMetaGameUnit`'s inverted
+`IsNullOrEmpty(spawnUnitData.cinematicId)` check can never successfully
+add a hero's *singular* top-level `cinematicId` field — not a concern
+here since this track only ever uses the *plural* `cinematicIds`
+`LevelPieceConfig` key, which is unaffected. 248 xUnit tests pass.
+**Next: retest the real campaign fight and confirm tagging now lands
+before the cinematic runs, and that enemies/villagers are visible
+during it.**
+
+**Key reframing that shrinks this phase's scope:** a locked room's own
+`EncounterLogic` Lua — `OnStart`/`OnEnd`/`OnLose`/`OnEndTurn` cinematics,
+dialogs, room/encounter `AbilityContext` — is **never touched** by the
+vanilla-edit track. `EncounterManager.LoadEncounterLogic` still loads
+and runs it completely untouched; only spawn *composition* is
+intercepted (`InitializeEncounter`). So this is not "rebuild a
+cinematic engine" — vanilla's own Cinematic mini-VM already runs
+correctly against whatever units/props/decorations exist on the board.
+The actual gap is narrower: Lab-spawned entities don't carry the
+`cinematicId`/`cinematicIds` `LevelPieceConfig` tag vanilla's own spawn
+path (`EncounterDefinition.ConfigureCinematicIds`) would have given
+them, so the cinematic's own `FindCinematicUnit(cinematicId)` lookups
+come back null. Confirmed in-game: this is exactly what "villager01"
+was ([vanilla-encounter-edit.md](vanilla-encounter-edit.md) Phase 5's
+confirmed crash) and almost certainly what makes
+`combat_woodscrossroads`'s enemies invisible during its OnStart
+cinematic (that same Phase 5's confirmed cosmetic gap) — the intro
+likely has a scripted "reveal the ambush" step keyed to enemy
+`cinematicId`s.
+
+**Implementation sketch:**
+
+1. **Schema.** Add `CinematicId` (string) and `CinematicIds` (string,
+   raw pipe-separated — matches vanilla's own storage, don't parse it
+   apart at the schema layer) to `EncounterCombatantModel`,
+   `EncounterDecorationModel`, and `EncounterPropModel`. Schema version
+   bump.
+2. **Import.** In `VanillaEncounterImporter.ImportSpawns` /
+   `ImportDecorations` / `ImportProps`, read
+   `data.config.GetConfig("cinematicId", null)` and
+   `data.config.GetConfig("cinematicIds", null)` (the two
+   `LevelPieceConfig` constants `CINEMATIC_ID`/`CINEMATIC_IDS`) and
+   persist onto the new fields when non-empty.
+3. **Re-tag at spawn time.** `EncounterDefinition.ConfigureCinematicIds(GameObject
+   go, LevelPieceConfig config, bool isUnit)` is public — call it for
+   every spawned combatant/decoration (`isUnit: true`, on
+   `unit.unitView.gameObject`) and prop (`isUnit: false`) that has a
+   tag, building a throwaway `LevelPieceConfig` via `SetConfig("cinematicId",
+   ...)`/`SetConfig("cinematicIds", ...)`. Needs a live
+   `EncounterDefinition` to call the instance method on — two options,
+   pick whichever proves simpler in practice: (a) stash the `__instance`
+   from `EncounterCampaignOverridePatch.Prefix` alongside `PendingFile`
+   for `EncounterCampaignSpawnPatch` to reuse, or (b) resolve it fresh
+   via `LevelManager.instance.GetCurrEncounter().selectedEncounterDef`
+   at spawn time — `InitializeEncounterTemplate` (which sets
+   `selectedEncounterDef`) already runs *before* `InitializeEncounter`
+   in the untouched load path, so it should already be populated by the
+   time `Stage.StartFight` fires. Apply on both the campaign-override
+   path (`EncounterRoster.SpawnCampaignEnemiesAndDecorations`,
+   `EncounterDecorations`, `EncounterProps`) and the embed path
+   (`EncounterRoster.Spawn`) for consistency, even though Setup/Sandbox
+   don't run cinematics today.
+4. **Verify the null-guard is still needed.** Keep
+   `LokrPatch.Patches.CinematicOverrideAnimationNullUnitPatch` regardless
+   — it's a real, independent base-game bug fix, not a crutch for this
+   gap specifically. But after this phase ships, its warning log should
+   stop firing for `combat_woodscrossroads`; if it still fires, the
+   tagging isn't reaching whatever the cinematic actually looks up.
+5. **In-game verify:** re-import `combat_woodscrossroads`, confirm the
+   two villager decorations carry `cinematicId`s in the new JSON fields,
+   lock it, walk into the real quest, confirm enemies are now visible
+   during the opening cinematic (not just present-but-invisible).
+
+**Known unknowns going in:** whether `ConfigureCinematicIds`'s
+`CinematicIdsComponent` return value needs anything done with it, and
+whether decorations specifically (spawned via `SandboxRoster.SpawnAt`
+same as enemies, per `EncounterDecorations.Spawn`) need any additional
+setup beyond the tag itself to be found correctly by
+`FindCinematicUnit`/`FindCinematicUnitOptional`. Treat as research
+items for this phase, not assumed-solved.
+
+## Phase 19 — Wall definitions import
+
+**Status: closed, not building — dead base-game feature, confirmed
+2026-08-17 from decompiled source.** No research batch-scan needed;
+the decompiled source settles it outright. `EncounterTemplate.InitializeEncounterTemplate`
+does call `selectedEncounterWall.Initialize(...)` whenever a room's
+`encounterWallDefinitions` list is non-empty
+(`lokr-modding/ih-original/Ironhide.Legends/EncounterTemplate.cs`) —
+but `EncounterWallDefinition.Initialize` is a one-line method that
+unconditionally throws:
+
+```csharp
+public void Initialize(Vector2 gridPos)
+{
+    throw new Exception("The wall definition is currently being deprecated");
+}
+```
+
+If any shipped room actually populated `encounterWallDefinitions`,
+loading that room would crash the base game every time, in a shipped,
+stable game — which hasn't happened. That's conclusive without needing
+to check all 610 prefabs individually: no shipped room can have wall
+data, or it would already be unplayably broken. This is Ironhide's own
+abandoned, mid-deprecation feature, not an underused one. Importing it
+would import nothing, ever — not worth building. See
+[encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md)
+item 4, updated to match.
+
+## Phase 20 — Per-spawn `LevelPieceConfig` fidelity
+
+**Status: done, LokrLab 0.12.128 — not yet confirmed in-game.**
+Schema v17 adds `ForcedStates`/`InitiativeModifierCircumstance`/`IsLegendSpawn`
+to `EncounterCombatantModel` and `ForcedStates`/`InitiativeModifierCircumstance`
+to `EncounterDecorationModel`. `VanillaEncounterImporter` captures all three
+from `LevelPieceConfig` at import time (`forcedStates`/`initiativeModifierCircumstance`
+for combatants and decorations; `isLegendSpawn` for hero-list combatants only,
+matching where vanilla itself reads it). Spawn-time reapplication mirrors
+vanilla's `EncounterDefinition.CreateUnit` tail (`forcedStates` split on `|`,
+each trimmed and `unit.states.Enable`'d; `initiativeModifierCircumstance`
+written via `unit.stats.SetStatValue`) via a new shared `EncounterSpawnConfig.Apply`
+helper, called from `EncounterRoster.Spawn`, `EncounterDecorations.Spawn`, and
+`EncounterCampaignOverridePatch.SpawnEnemiesAndDecorations`. Heroes get
+`InitiativeModifierCircumstance` through `BuildConfig` instead (vanilla's own
+`InitializeMetaGameUnit` already reads `initiativeModifierCircumstance` back
+out of config) — `ForcedStates` is not vanilla behavior for heroes, so it's
+not force-applied there. `IsLegendSpawn` reorders the campaign override's
+hero-slot list (not the real party) so the Legend-flagged slot lands at index
+0, mirroring vanilla's Legend-first guarantee without replicating its
+random-shuffle for the remaining heroes — a deliberate scope narrowing.
+xUnit coverage: `SpawnConfigRoundTrip_SurvivesOnCombatantAndDecoration`,
+`SpawnConfigRoundTrip_DefaultsWhenUnset` (250 tests passing).
+
+**Setup UI:** inspector fields shipped in [Phase 24](#phase-24--fidelity-fields-in-setup-ui)
+(LokrLab 0.12.131).
+
+## Phase 21 — Sub-decoration import (`TemplateObjectDataChild`) and `spawnChance`
+
+**Status: done, LokrLab 0.12.129 — not yet confirmed in-game.**
+`TemplateObjectDataChild.prefabReference.name` resolves exactly like the
+parent prop's — Phase 1's "no name field" note was about the struct
+shape in general, not the child's own `prefabReference`, which is a
+`GameObject` field identical in kind to the parent's. Each child is now
+flattened into its own independent `EncounterPropModel` row at import
+time (`VanillaEncounterImporter.ImportChild`): room-local position is
+the parent's `xPos`/`yPos` plus the child's own local `pos.x`/`pos.y`
+(no hex/pad conversion, same reasoning as the parent), `pos.z` is
+dropped (vanilla itself overwrites it with a pieceOrder-derived
+draw-order value, not the authored one). Unresolved children (null or
+unnamed `prefabReference`, no string fallback the way the parent has
+`prefabName`) are counted and skipped, folded into the existing
+per-parent warning.
+
+`spawnChance` turned out to be dead at runtime — grepped the full
+decompiled source; `EncounterEntitiesGenerator.InstantiateObject`, the
+only consumer of either `TemplateObjectData` or `TemplateObjectDataChild`,
+never reads the field, and every child is unconditionally instantiated.
+Same shape as Phase 19's wall-definition finding: this is serialized
+data vanilla itself never rerolls at load time, so there's no
+"roll-once-at-import vs. authorable field" decision to make — either
+would add randomization vanilla doesn't actually have. Closed, no code
+needed, see [encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md)
+item 5, updated to match.
+
+Schema v18 adds `rotX`/`rotY`/`rotZ` to `EncounterPropModel` (the first
+rotation field this schema has ever needed — the parent-level
+`TemplateObjectData` never carried one, only children do, via
+`TemplateObjectDataChild.rotation`) so a rotated sub-decoration doesn't
+silently lose that rotation on import; `EncounterProps.Spawn` applies it
+via `transform.localEulerAngles`. xUnit coverage:
+`PropRotationRoundTrip_SurvivesToJsonAndBack`,
+`PropRotationRoundTrip_DefaultsToZeroWhenUnset` (252 tests passing).
+
+**Setup UI:** `rotX`/`rotY`/`rotZ` inspector shipped in
+[Phase 24](#phase-24--fidelity-fields-in-setup-ui) (LokrLab 0.12.131).
+Sub-decoration rows already appear as ordinary props after import; they
+do not need a separate folder.
+
+## Phase 22 — Quest-variant groups
+
+**Status: core mechanism done, LokrLab 0.12.130 — originally planned Setup UI superseded by Phase 25, not yet confirmed in-game.**
+Raised 2026-08-17 at the user's request:
+"planned in the roadmap... a built-in feature so you would not have to
+prune." Supersedes the original, smaller "collision tooling" idea (just
+warning about collisions) with a real feature that eliminates them
+structurally. See [encounter-fidelity-gaps.md](../not-started/encounter-fidelity-gaps.md)
+item 3 for the full background — auto-filtering `CheckCanSpawn`-gated
+entries by presence alone was already tried and reverted (LokrLab
+0.12.120 → 0.12.121; it deleted every enemy in `combat_woodscrossroads`,
+since all 16 of its entries are gated). This phase takes a different
+approach: don't try to guess which entries are "real" — instead
+represent the *choice* itself as data, and let the author (or a
+sensible default) pick.
+
+**Core insight, already empirically validated on `combat_woodscrossroads`:**
+`CheckCanSpawn`-gated entries that are mutually-exclusive alternates
+share the exact same room-local hex position — vanilla's hex-grid model
+only allows one live occupant per hex, so two entries at the same hex
+can never both be active in a real playthrough. Every hex collision
+Phase 5's testing hit (`orcarcher_1`/`orcwarrior_2`/`goblin_4` all at
+`(12,16)`, etc.) was exactly this pattern. That makes "same hex" a
+reliable grouping signal that needs no live quest-state evaluation at
+all — which is what made the earlier presence-based filter attempt
+unfixable in principle.
+
+**Schema (done):** new `EncounterFileModel.VariantGroups: List<EncounterVariantGroupModel>`
+(`Id`, `MemberIds: List<string>`, `ActiveId: string`, `memberIds` stored
+pipe-separated on disk, matching this schema's existing multi-value
+convention); new optional `VariantGroupId` field on
+`EncounterCombatantModel` and `EncounterDecorationModel` (empty =
+ungrouped, unchanged from today). Schema v19.
+
+**Import-time detection (done, `VanillaEncounterImporter` +
+`EncounterVariantRules.Redetect`):** unchanged — every entry still
+imports as an individual row, no data loss. A new pass *after* the
+existing import loop buckets combatants + decorations by `(Col, Row)`;
+any bucket with 2+ entries becomes a `VariantGroup`. `ImportSpawns`/
+`ImportDecorations` now track which entry ids were gated during the
+same pass that builds these buckets; default `ActiveId` is the first
+*ungated* member in the bucket if one exists (an "always spawns" entry
+is the closest thing to "the normal one"), else the first member
+overall — a best-effort default, not a guarantee, matching Phase 1's
+already-established finding that resolving `variant-chance`/
+`variant-quest-context` correctly needs live state unavailable at
+import time. Loss-list report gains a count: "N quest-variant group(s)
+detected (same-hex alternates) -- review the picked default before
+locking."
+
+**Spawn-time resolution (done -- `EncounterRoster.Spawn` for the embed,
+`EncounterDecorations.Apply` for embed decorations,
+`EncounterCampaignOverridePatch.SpawnEnemiesAndDecorations` for the
+campaign override, all via `EncounterVariantRules.IsActiveMember`):**
+skips any combatant/decoration whose `VariantGroupId` is set and whose
+`Id` doesn't match that group's `ActiveId`. Only the active member of
+each group is ever spawned, so hex collisions from variant groups
+become structurally impossible -- not filtered by a guess, just never
+spawned alongside its own alternates. Sandbox `CanStart` /
+`DuplicateHexId` (LokrLab 0.12.132) use the same rule: same-hex
+alternates no longer block Start (Woods Crossroads imported as spawn
+points plus four variant groups used to fail with a status-bar-only
+"share a hex" and no BepInEx line). (A genuinely independent,
+non-grouped collision -- two unrelated authored entries that happen to
+share a hex -- is rarer and still needs the manual nudge/reposition
+workflow Phase 5's testing already used once.) Setup's live
+single-row preview (`EncounterEdit.SpawnPreviewCombatant` →
+`EncounterRoster.TrySpawnOne`) deliberately stays unfiltered -- when
+the author places or edits one specific row, they need to see it
+regardless of active/inactive, since that preview is the authoring
+surface itself.
+
+**Retroactive tool (done, `EncounterVariantRules.Redetect` with no
+`gatedIds`, not yet wired to a Setup button):** re-runs the same
+same-hex bucketing pass over the *currently loaded* file's
+combatants/decorations, not the original vanilla data (that
+`CheckCanSpawn` context is already gone by import time, same limitation
+as always). Preserves an existing group's `ActiveId` when the same
+member set reappears, so re-running doesn't silently flip an author's
+already-reviewed choice. Useful for any project with accidental hex
+collisions, imported or hand-authored -- including the current
+`combat_woodscrossroads` project, imported before this phase existed.
+
+**Setup UI -- superseded by Phase 25, do not build as specified here.**
+The originally planned Variants folder (one row per same-hex group, an
+`ActiveId` picker, active/inactive badges, a re-detect button) was a
+static "pick which alternate is on" surface. That is not the product:
+[Phase 25](#phase-25--runtime-variant-rules) replaces it with named
+variants that carry spawn *rules* (chance / context), combatants nested
+under each variant in the node tree, a board-only preview filter, and
+an importer that maps vanilla `CheckCanSpawn` onto those rules. Until
+Phase 25 lands, `variantGroups` / `activeId` in
+`encounter.json` remain the authoring surface for the 0.12.130
+mechanism. Do not spend a pass building the simpler picker first.
+
+**Known limitations to state up front, matching every other phase's
+practice of not overpromising:**
+- Detection is same-hex-only. A variant that *also* relocates to a
+  different hex per quest state won't be auto-grouped — stays an
+  individual, ungrouped row, same as today.
+- The default active member has no live-state awareness. It's a
+  starting point for the author to review, not "the normal
+  composition" guaranteed correct.
+- Props aren't covered — they use `spawnChance`, a different mechanism
+  from `CheckCanSpawn`, already tracked separately as item 5 / Phase 21
+  (and, per Phase 21's finding, dead at runtime regardless).
+
+xUnit coverage: `VariantGroupRoundTrip_SurvivesToJsonAndBack`,
+`VariantGroupRoundTrip_DefaultsToEmptyWhenUnset`, plus
+`EncounterVariantRulesTests` (`IsActiveMember_*`, `Redetect_*`) —
+260 tests passing.
+
+## Phase 23 — Variant-count measurement and camera fidelity polish
+
+**Status: done, LokrLab 0.12.131 — measurement complete; no multi-variant
+schema. Camera MeshFilter fallback in. Not a pixel-exact in-game
+confirm against a live vanilla fight.**
+
+**(a) Variant counts.** Re-dumped every `EncounterTemplate` in the
+`templates` bundle (AssetStudio `dump`, grouped by container). Serialized
+Array sizes:
+
+| List | 610 rooms |
+|---|---|
+| `encounterDefinitions` | **1** on all 610 |
+| `encounterBkgDefinitions` | **1** on all 610 |
+| `encounterWallDefinitions` | **0** on all 610 (matches Phase 19) |
+
+The earlier 609/610 `EncounterDefinition` figure in `board-sizes.csv`
+was a byte-size heuristic; `variantstest` was the one "2" and is
+actually size 1 on the prefab. Authoritative file:
+[variant-counts.csv](../../character-reference/_extracted/base-game/templates/catalog/variant-counts.csv).
+Index-0 import is the whole room. No Lab schema for multiple combatant
+layouts or board-art variants — empirically there is nothing to store.
+The importer still warns if a future room ever has `Count > 1`.
+
+**(b) Camera.** `TryComputeCameraFromTiles` already used vanilla
+`EncounterBkgDefinition.Initialize`'s TileTestController formula
+(`width/height * Grid.cellSize`, offset by the tile grid's local
+position). Added `TryComputeCameraFromMesh` for the MeshFilter branch
+vanilla takes when there is no TileTestController (`sharedMesh.bounds`
+on the cold prefab; vanilla reads `.mesh` after instantiate). Hex-corner
+estimate remains the last fallback.
+
+Remaining gap vs a live vanilla fight: the cold prefab's world position
+(identity on the asset) versus the room's placed transform.
+`Initialize`'s `gridPos` argument is unused, so this is not a missing
+offset from that call. Lab camera bounds are Sandbox Play of the
+imported room, not the campaign override (that keeps vanilla's own
+`encounterLimits`). Pixel-exact confirm against a running vanilla fight
+is still not done; the formula match plus the mesh fallback is the
+code change this phase justified.
+
+## Phase 24 — Fidelity fields in Setup UI
+
+**Status: done, LokrLab 0.12.131 — inspector + hover copy, not yet
+confirmed in-game.**
+
+Phase 19 is out: wall definitions are a dead base-game feature, there
+is nothing to expose.
+
+**Combatant inspector** (`DrawCombatant`, unit-source rows):
+
+- `cinematicId` / `cinematicIds` (Phase 18; also still JSON-only).
+- `forcedStates` (pipe-separated unit-state names, matching the schema).
+- `initiativeModifierCircumstance` (optional float; empty = vanilla default 0).
+
+**Spawn-point inspector** (`DrawSpawnPoint`):
+
+- `isLegendSpawn` toggle. Vanilla only reads this on hero-list entries;
+  do not show `forcedStates` here (Phase 20: not vanilla behavior for
+  heroes).
+- `initiativeModifierCircumstance` and cinematic ids, which heroes
+  already carry through `BuildConfig`.
+
+**Decoration inspector:** cinematic ids, `forcedStates`,
+`initiativeModifierCircumstance` — same keys as unit-source combatants.
+
+**Prop inspector:** cinematic ids, plus `rotX` / `rotY` / `rotZ`
+(Phase 21). Flip already exists; rotation is the missing sibling.
+Sub-decoration rows imported in Phase 21 already show up as ordinary
+props — no new folder.
+
+Bind new `LabHoverInfo` keys (`encounter.combatant.ForcedStates`,
+`encounter.combatant.CinematicId`, `encounter.prop.Rotation`, and the
+matching decoration / spawn-point keys). Do not invent extra widgets
+for values the schema does not already store.
+
+Variant assignment is **not** this phase — that belongs on the Phase 25
+Variants node, and putting a dead `variantGroupId` dropdown here would
+be wiring UI to a model Phase 25 is about to replace.
+
+Hover copy: `Sidecars/encounter-hover.md` plus compiled fallbacks in
+`AbilityHoverCopy`. xUnit: `encounter.combatant.ForcedStates` /
+`encounter.prop.Rotation` keys resolve.
+
+## Phase 25 — Runtime variant rules
+
+**Status:** Done in LokrLab 0.12.133 (schema v20), confirmed in-game 2026-08-18. Raised 2026-08-17 at the user's request, as
+an expansion of Phase 22 rather than a coat of UI on it. Phase 22's
+same-hex `VariantGroup` + static `ActiveId` is a collision fix: the
+author (or a default) picks one occupant, the rest never spawn. This
+phase is the actual vanilla mechanic — units vary by **context or
+chance**, including both "several candidates on one hex, pick one"
+and "a single unit on a hex that may or may not appear."
+
+**Product.**
+
+A new **Variants** folder in the Encounter tree, replacing the flat
+Combatants folder. Each child is one named variant: a **set of
+rules** that decide how units under it spawn. Combatant rows are
+**children of that variant** in the node tree, so every combatant
+stays visible (expand the tree) while still being grouped. Unassigned
+combatants (always spawn) live under an implicit **Ungrouped** child
+of Variants, so they do not vanish. Selecting a named variant, or a
+combatant / decoration in one, **filters the Setup board** to Ungrouped
+plus that variant — stacked same-hex alternates are a board problem,
+not a tree problem. The tree itself is never filtered.
+
+Two spawn shapes the rules have to cover, both vanilla:
+
+1. **Exclusive pick.** Several assigned units share a hex. At most one
+   of them is present. Vanilla authors this as mutually exclusive
+   `CheckCanSpawn` entries on the same tile (the Phase 22 grouping
+   signal).
+2. **Independent gate.** One unit on a hex that sometimes appears and
+   sometimes does not — a 50/50 `variant-chance`, a quest-context
+   match, a darkness band, `notInQuest`. No alternate sitting on the
+   same tile; the hex is empty when the gate fails.
+
+**Rules** (authorable, and the import target). Mirror vanilla
+`EncounterDefinition.CheckCanSpawn`'s four axes, each optional on a
+variant:
+
+- chance (`variant-chance`)
+- quest context (`variant-quest-context`)
+- darkness min / max
+- not-in-quest (`notInQuest`)
+
+A Lab-authored variant can use any mix. Empty rules = always spawn
+(the assigned units are just a named view group). Do not invent a
+fifth axis until a real room needs one.
+
+**Setup vs Play vs campaign** — three different evaluations of the
+same data:
+
+- **Setup** never rolls and never reads live quest state. The node
+  tree always shows every combatant, nested under its variant (or
+  Ungrouped). Selecting a named variant, or a combatant / decoration
+  that belongs to one, filters only the **board preview** so same-hex
+  alternates are not stacked while editing. Selecting Variants /
+  Ungrouped / the encounter root, or an ungrouped row, shows the
+  unfiltered board.
+- **Campaign override** evaluates the rules against live run state,
+  the way vanilla `CheckCanSpawn` does: chance rolls, quest context
+  and darkness come from the actual fight. This is what makes a
+  locked Woods Crossroads room vary across playthroughs instead of
+  freezing on whichever `ActiveId` the importer picked.
+- **Sandbox Play** has no live quest. Honor chance (it can roll). For
+  context / darkness / not-in-quest, treat the currently selected
+  variant as the resolved context — Play matches the composition the
+  author is looking at. The Sandbox toolbar has a Variant dropdown
+  (All variants, or a named variant), seeded from the tree selection.
+  Recorded as the default; if Play-of-a-locked-room-in-Sandbox should
+  instead roll everything, that is a one-line policy change, not a
+  schema change.
+
+**Import.** `VanillaEncounterImporter` should reconstruct this system
+from vanilla `CheckCanSpawn` keys, not just same-hex buckets:
+
+- Distinct gate key-sets become named variants whose rules are those
+  keys (so every enemy with `variant-quest-context=foo` lands in one
+  variant, every enemy with a 50% `variant-chance` and no other gate
+  lands in a chance variant, a lone gated entry with no same-hex
+  alternate is a spawn-or-not variant).
+- Same-hex entries that differ by *which unit they are* under
+  complementary contexts become exclusive-pick across those variants
+  (the Phase 22 signal, kept): at spawn time, after rules resolve,
+  at most one occupant per hex still holds.
+- Ungated entries stay unassigned and always spawn.
+- Stop treating `ActiveId` as the runtime filter. A migrated
+  `ActiveId` can seed Setup's selected variant so a previously
+  reviewed project does not flip its preview, but Play / campaign
+  go through the rules.
+
+Existing v19 `VariantGroups` migrate onto the new shape (schema bump).
+The 0.12.130 `IsActiveMember` / `ActiveId` path is the compatibility
+stand-in until this phase ships; do not keep both as author-facing
+models.
+
+**UI (`EncounterNodes`) — combatants nest under variants.**
+
+The node tree already supports this. `LabNode.Children` and
+`UiTree.Flatten` are recursive with no depth cap; indent is
+`depth * Theme.TreeIndent`. Encounter already uses three levels
+(Encounter → Combatants → row). Phase 25 needs one more
+(Encounter → Variants → variant → combatant). No widget change.
+
+Tree shape:
+
+```
+Encounter
+  Variants
+    Ungrouped          (implicit, always-spawn, empty rules)
+      goblin_1
+    <named variant>
+      orcarcher_1
+      orcwarrior_2
+  Terrains / Props / Decorations / Triggers / Spawn Points
+```
+
+- The flat Combatants folder goes away. Combatant `Kind` is unchanged,
+  so the existing combatant inspector still matches. Register the
+  Add-combatant factory on the variant kind (and Ungrouped) as well
+  as on Variants itself.
+- The visual catalogue that currently keys off `CombatantsKind` moves
+  to the Variants folder (and stays up when a variant / Ungrouped /
+  combatant child is selected, same as today's folder → row). Adding
+  from a named variant assigns the new row to that variant; adding
+  from Variants / Ungrouped leaves it unassigned.
+- Variant inspector: name, the rule fields above, Remove. Member list
+  is the child nodes, not a second widget. Re-detect can live here as
+  "rebuild variants from current gates / hexes," folding Phase 22's
+  unwired `Redetect` into this surface.
+- Combatant inspector: a Variant dropdown (Ungrouped + every variant
+  id). Changing it moves the row to that parent on the next tree
+  rebuild — that is still "units can be set to a variant," including
+  drag-reparent onto another variant row if Play-time persistence is
+  wired through `OnReordered` (today Refresh discards in-memory
+  reparents; this phase should persist a combatant drop onto a
+  variant as assignment).
+- Decorations stay in the Decorations folder (variant dropdown, not
+  nested) unless the inspector pass shows they belong in the same
+  tree. Mixing decoration rows into the combatant variant children
+  is the noisy option; assignment without moving folders is the
+  default.
+- Selecting a variant node filters the Setup **board**, not the
+  tree. Expanding Variants shows every combatant in the project.
+
+**Out of scope, same as Phase 22:**
+
+- Props. `spawnChance` is dead at runtime (Phase 21).
+- `EncounterDefinition` / `EncounterBkgDefinition` list randomization
+  (Phase 23).
+- A Lua quest VM. Rules are the four `CheckCanSpawn` keys, evaluated
+  against live campaign state or the Setup selection, not against
+  arbitrary room Lua.
+
+**Open questions to settle in the implementation pass, not here:**
+
+- Naming on import (quest-context value vs generic `variant_1`).
+- Whether two chance-gated units on the *same* hex are one chance
+  variant with exclusive-pick, or two independent 50/50s that need a
+  hex-collision fallback when both roll true. Vanilla never has two
+  live occupants of one hex, so exclusive-pick after the roll is the
+  safe default.
+- Whether decorations nest under the same variant nodes as
+  combatants (vanilla gates both). Default: assignment + spawn
+  only, they stay in the Decorations folder.
+
+xUnit: round-trip the new variant shape, import mapping of the four
+`CheckCanSpawn` axes onto variants, exclusive-pick after rule
+resolution, unassigned rows always spawn, Setup filter is not a
+spawn filter.
+
+**Implementation (0.12.133; unit-select + Sandbox picker in 0.12.135; variant inspector in 0.12.140; weighted pool in 0.12.141, schema v21; spawn-rule lists in 0.12.143, schema v22).** `EncounterFileModel.Variants` plus
+`variantId` on combatants and decorations (schema v20). v19
+`variantGroups` / `variantGroupId` / `activeId` migrate on load via
+`EncounterVariantRules.MigrateLegacyGroups` and are not rewritten.
+Import maps distinct `CheckCanSpawn` key-sets onto named variants
+(`GateKey` / `NameForGate`). Setup never rolls: the tree shows every
+combatant nested under its variant or Ungrouped; selecting a named
+variant, combatant, or decoration filters only the board (Ungrouped +
+that variant). Variants / Ungrouped / encounter root / ungrouped rows
+stay unfiltered. Sandbox rolls chance (matching vanilla's
+`Random < chance` fail comparison) and uses the toolbar Variant
+dropdown (or the tree selection it was seeded from) as the quest /
+darkness / not-in-quest stand-in. All variants leaves context gates
+passing. Campaign reads live darkness and
+`EncounterManager.QuestStatus.context` (not a string dictionary on
+MapQuestStatus), rolls chance, then exclusive-picks at most one occupant
+per hex. Decorations stay in the Decorations folder with a Variant
+dropdown. `IsActiveMember`, `Redetect`, and author-facing `ActiveId`
+are gone. Named-variant selection shows spawn-rule fields above the
+Combatants catalogue (0.12.140); Add from that catalogue assigns to
+the selected variant. Persistent hosts still win over registry drawers,
+so the fields live on the catalogue host rather than `DrawVariant`.
+Chance is one independent roll per owner; passing owners spawn
+alongside each other and Ungrouped, then exclusive-pick at most one
+occupant per hex. Schema v21 added optional `weight`: owners that
+reach a weight rule share one 1-based pool (variant file order, then
+combatant owners; slices like 7 then 10 → 1-7 / 8-17). Exactly one of
+those owners wins. 0.12.142 rolls that pool once per eval; an earlier
+build re-rolled per row and could spawn two weighted variants in the
+same fight. Schema v22 (0.12.143) stores `rules` on each variant and
+combatant. Spawn walks the unit list first, then that unit's variant
+list; the first rule that grants wins. Empty unit list falls through
+to the variant; empty on both means always spawn. Chance and weight
+cannot share an owner (Add menu grays the other), but a failed unit
+chance still falls through to the variant's chance or weight. Quest
+context may repeat; chance, weight, darkness, and not-in-quest are
+unique per owner. Leftover v21 flat fields migrate on load. Combatants
+and named variants share `EncounterRulesEditor` (collapsible cards,
+Add menu). Decorations stay variant-assignment only.
+
+Settled open questions: import names come from the gate tuple; two
+chance-gated units on the same hex exclusive-pick after the roll;
+decorations are assignment-only.
+
+---
+
+## Phase 26 — Trigger-driven music
+
+**Status:** Confirmed in-game 2026-08-21 (LokrLab 0.12.196) — Setup,
+Sandbox, Adventure Play, and locked campaign fights all play the
+authored cue. Schema v23 + LokrModAPI 1.0.1 (`PlayMusic` / `StopMusic`).
+Raised
+2026-08-18 at the user's request: different music should play when a
+trigger is hit, hooked into the existing trigger system rather than a
+separate mechanism. **Playback path (2026-08-21):** a cue is either a
+WAV in the encounter's `music/` folder (played through `ModAPI.Audio`)
+or a vanilla MasterAudio track (Music playlist clip / HUD music group).
+
+**What already exists to build on.** Phase 16b's trigger system
+(`EncounterTriggerModel`/`EncounterTriggerRules`, schema v12) is
+already a named catalog (`EncounterFileModel.Triggers`) plus sparse
+per-trigger painted hex sets (`TriggerCells`, keyed by `(col, row,
+triggerId)` so regions can overlap), and Phase 16a/16b's aggro-fence /
+pocket-target watcher (`EncounterExploration`/`EncounterExplorationRules`,
+run from the embed's `Stage.Update` replacement — see Phase 1c) already
+detects the moment a trigger fires and un-fences that pocket's
+combatants. Music watches the same painted regions independently of
+pocket wake: a trigger with a music cue and painted cells fires even
+when it has no `pocketKey`.
+
+**Same fire moment for cinematics (added 2026-08-21).** Phase 27's
+cinematic player/runtime is also required to hook this same trigger-fire
+site — a trigger can activate a cinematic the same way it cues music.
+See Phase 27's [trigger-activated cinematics](#phase-27--custom-encounter-scripting-lua)
+requirement; do not invent a second detection path.
+
+**Settled research questions:**
+
+- What can be selected: WAV files in the encounter project's `music/`
+  folder, **and** vanilla MasterAudio tracks (songs on the live "Music"
+  playlist plus `DynamicSoundGroupHUDMusic*` banks in the sounds bundle).
+  Browse copies a WAV into `music/`.
+- Playback: WAV → `ModAPI.Assets.LoadAudioClip` then `ModAPI.Audio.PlayMusic`
+  (looping, music-volume pref), after `StopPlaylist` so vanilla does not
+  layer. Vanilla playlist song → stop Lab WAV, start that song's playlist
+  (not always `"Music"`) then `TriggerPlaylistClip`. Vanilla HUD group
+  (Main Theme, fight banks) → `StopPlaylist` then `PlaySound` of the
+  groups inside the prefab. `stop` silences both. Setup and Sandbox
+  both apply the encounter cue; Adventure Play and a locked campaign
+  override use the same Arm/Tick path on the live fight. A later vanilla
+  `StartPlaylist("Music")` is re-applied over so fight load cannot steal
+  the track.
+- Exclusive: a new cue replaces the previous Lab track. Empty field =
+  no change. `stop` ends Lab music. No "revert on
+  leaving the region" in this phase.
+- Same-hex overlap: catalog order, first still-unfired trigger with a
+  cue wins; every overlapping unfired trigger is consumed that tick so
+  a second cue cannot start on the next frame.
+
+**Schema v23.** `music` on the encounter (Sandbox start) and on each
+trigger (region entry). Value is a project-relative WAV (`music/forest.wav`),
+a vanilla MasterAudio track name, or `stop`. v1–v22 files load with empty music.
+
+**Out of scope:** composing new audio in Lab. Reproducing a vanilla
+room's own Lua `NextMusicInPlayList` cues — that stays vanilla, per the
+Lua-untouched decision; see
+[vanilla-encounter-edit.md](vanilla-encounter-edit.md)'s music row.
+Pocket **aggro** (not walking the painted hex) used to skip trigger
+music — filed as
+[`encounter-pocket-aggro-skips-trigger-music.md`](../../issues/resolved/encounter-pocket-aggro-skips-trigger-music.md);
+the pocket-as-node design is [Phase 28](#phase-28--pocket-nodes-music-and-other-start-behavior)
+(hit-wake confirmed in-game 0.12.258).
+Forfeit leaving the cue on the atlas is
+[`campaign-lab-encounter-music-leaks-to-atlas.md`](../../issues/resolved/campaign-lab-encounter-music-leaks-to-atlas.md)
+(confirmed in-game, LokrLab 0.12.249).
+
+---
+
+## Phase 27 — Custom encounter scripting (cinematics)
+
+**Status:** v1 code complete (2026-08-21) — schema, runtime, actor
+resolution, `OnStart` gating, all three-caller wiring, and a Setup
+authoring UI are implemented per the "Relative snapshots" research
+lock below; 433/433 xUnit passing. **Not yet confirmed in-game** — no
+in-game test has been run yet; see "v1 implementation" at the end of
+this section for exactly what was built and what still needs a real
+Sandbox/Adventure Play pass before this can move past "code complete."
+
+Research first, same as Phase 26. Raised
+2026-08-18 at the user's request, after confirming vanilla itself uses
+this mechanism (below) and that the roadmap had no phase for it —
+"What v1 is not" and the vanilla-encounter-edit fidelity table both
+flag `encounterHelper`/`EncounterLogic` Lua as explicitly out of scope
+today; this phase is where that changes, for **Lab-authored** content
+only. Widened same day into a full survey of every Lua surface in the
+game, not just this one:
+[custom-scripting-survey.md](../not-started/custom-scripting-survey.md)
+— read its #2 (`CinematicHelper`, 159 public methods — the actual
+scripting language `OnStart`/etc. are built from) and #12 (Ability
+Lab's Lua card precedent, including why its viewer fences out
+`encounterHelper`/cinematic globals) before designing this phase's own
+global surface.
+
+**What vanilla actually does (confirmed against decompiled source,
+`Ironhide.Legends.Model.Metagame.Encounters`).** `EncounterHelper.Init()`
+loads every `TextAsset` under the Unity `Resources` path
+`Balance/EncounterDefinitions` via `IronhideScriptLoader`, one Lua
+script per room (or per themed groups of rooms); `LoadEncounterLogic(name,
+missingName)` falls back to a generic script when `scriptManager.ScriptExists(name)`
+is false, so **not every room has a custom script** — this is real but
+not universal. Each script builds an `EncounterLogic` with up to four
+named `Cinematic` hooks (`OnStart` / `OnEnd` / `OnLose` / `OnEndTurn`,
+`EncounterLogic.cs` constants) plus `Dialog`s, run through a MoonSharp
+`Script` (`EncounterHelper.CreateScript()`) with `encounterHelper`,
+`cinematicHelper`, `abilitiesHelper`, `UnitGroup`, `Ease`, and `Color`
+registered as globals — the interpreter has real access to units,
+`AbilityContext`, hex-grid data, and FX. Confirmed concretely for a
+real room during [vanilla-encounter-edit.md](vanilla-encounter-edit.md)
+Phase 5/[Phase 18](#phase-18--cinematic-id-tagging)'s testing:
+`combat_woodscrossroads`'s `OnStart` cinematic reveals its ambush by
+`cinematicId` lookup. It is also a live modding mechanism today —
+`IronhideScriptLoader` explicitly supports per-mod
+`<mod>/Lua/<scriptName>.lua` overrides, and this repo already has two
+real examples authored against it
+(`lokr-modding/Official Pack/Mods/new_heroes_lib/Lua/combat_stormcloudMBF.lua`,
+`combat_tutBreach.lua`).
+
+**Precedent to read first, not copy wholesale:** the Ability Lab Lua
+card ([ability-lab-overhaul.md](../completed/ability-lab-overhaul.md)
+Phase 7, shipped 0.12.34) is a *different* Lua surface — a typed
+Advanced card authoring an ability's `Action` field
+(`return function(ctx) end`), not `EncounterHelper`'s per-room
+`OnStart`/`OnEnd`/`OnLose`/`OnEndTurn` hooks. Reuse the *pattern*
+(typed field, multiline editor, seeded stub, vanilla-shape KV/JSON
+round-trip, `return function(ctx) end` convention) — but note that
+phase's own viewer-safety table deliberately **fences `encounterHelper`
+/ cinematic globals out** of the ability card's preview environment
+("Phase 7 cards must not crash the viewer") specifically because
+Ability Lab's Sandbox/mannequin viewer has no live encounter/cinematic
+context to run them against. Encounter Creator's Setup/Play *does* have
+that context (the embed host, board, and — after Phase 26 — the
+trigger system), so this phase does not inherit that fence, but has to
+design its own: which of `EncounterHelper.CreateScript()`'s globals a
+Lab author gets, and what happens when Setup's non-fighting preview
+calls something that expects a live `Stage`.
+
+**Natural hook points already in the Lab, no new detection needed:**
+
+- Encounter-level `OnStart`/`OnEnd`/`OnLose`/`OnEndTurn`, matching
+  vanilla's own four hooks, authored on the Encounter project itself.
+- Per-trigger cinematics — Phase 16b's trigger catalog
+  (`EncounterTriggerModel`/`EncounterTriggerRules`) and its fire-moment
+  hook (the same one Phase 26 uses for music) is a **required caller** of
+  the cinematic player/runtime, not a later add-on. A trigger names a
+  cinematic sequence the same way it names a pocket; firing it can
+  un-fence the pocket, cue music, **and** play the cinematic together.
+  Required explicitly 2026-08-21: cinematics must also work with the
+  trigger system, so that **triggers activate cinematics**.
+
+**Open research questions (Phase 27a, before any code):**
+
+- Storage shape: raw Lua text as a new `encounter.json` field (Ability
+  Lab's precedent) vs. a sidecar file per script. `EncounterFileModel`
+  is JSON, not vanilla's KV format, so there is no round-trip
+  constraint forcing one or the other the way Ability Lab had.
+- Global surface: which of `encounterHelper` / `cinematicHelper` /
+  `abilitiesHelper` / `UnitGroup` / `Ease` / `Color` (and which methods
+  on each) are safe/meaningful to expose to a Lab author, versus ones
+  that assume vanilla-only state (`MetagameManager`, quest context) and
+  need Encounter Creator's own null-safe equivalents — same class of
+  problem `LokrPatch.VanillaCheatsPatch` already solved once for
+  SRDebugger's `MapCheats` (null-safe wrappers instead of the raw
+  vanilla surface).
+- Setup preview vs. Play/Sandbox: Setup already runs a non-fighting
+  embed (Phase 9) with no turn loop and no fight HUD — does a
+  Lua-authored `OnStart` cinematic even fire there, or only in Play?
+  Does a script error there need to degrade to a warning instead of
+  breaking the board preview?
+- Authoring UX: a raw multiline Lua field (Ability Lab's shape) versus
+  a constrained subset — decide after seeing how much of the real
+  global surface actually gets exposed; do not design a visual
+  scripting layer speculatively.
+- Trigger fire vs. cinematic playback: does entering a trigger pause
+  exploration until the cinematic finishes (vanilla `OnStart` blocks
+  fight start), or can units keep moving under it? Same-hex trigger
+  overlap is already legal (Phase 16b) — needs the same tie-break
+  Phase 26 already flags for music if two overlapping triggers both
+  name cinematics. A trigger with no `pocketKey` (already legal — wakes
+  only individually-opted combatants) must still be able to play a
+  cinematic: cinematic is an independent side effect, not gated on
+  waking a pocket.
+- Campaign/locked-room interaction: explicitly **not** this phase.
+  [vanilla-encounter-edit.md](vanilla-encounter-edit.md) Phase 5/18
+  already decided a locked room's own vanilla `EncounterLogic` stays
+  untouched and keeps running as-is; this phase only adds scripting to
+  **new, Lab-authored** encounters. Revisiting the untouched decision
+  is a separate, later question, not implied by this phase.
+
+**Direction update, 2026-08-19 (answers the Authoring UX question
+above).** Raised in conversation about
+[shared-encounter-runtime-api.md](../not-started/shared-encounter-runtime-api.md):
+the user's plan is a **snapshot-based, C#-native cinematic system**,
+not raw Lua text — author a sequence of actions relative to each
+actor's own position (a hero walks two hexes, stands still and plays
+a talk animation, …), chaining into a snapshot. **Relative, not
+absolute** — see "Relative snapshots (locked, 2026-08-21)" below;
+this is not vanilla's own named-marker model. This is the
+standing "port vanilla Lua to C# on-touch" principle
+([custom-scripting-survey.md](../not-started/custom-scripting-survey.md#long-term-direction-port-vanilla-lua-to-c-on-touch-not-upfront),
+Third instance) applied to `CinematicHelper`'s primitives: transcribe
+what the primitives actually express (move, animate, wait, camera,
+curtain, …) into a real snapshot/action schema, don't embed a second
+scripting language. Supersedes this phase's original "raw Lua field"
+framing; the storage-shape and global-surface questions above become
+"what snapshot/action vocabulary" and "which vanilla primitives get a
+C# equivalent" instead.
+
+Sandbox is the first planned caller (a live-preview cinematic editor —
+set a snapshot, see it on the board, define the next one) — explicitly
+planned as a **player/runtime separate from the authoring UI**, so
+later callers can reuse the same runtime against a live `Stage` without
+a second implementation. This is the same shape
+`EncounterCampaignSubstitution` already proved out for board/terrain/prop
+application this session (see `shared-encounter-runtime-api.md`) — build
+the mover/driver once, call it from wherever a live `Stage` exists.
+
+**Trigger-activated cinematics (required, 2026-08-21).** Raised at the
+user's request: the cinematic system must also work with Phase 16b's
+trigger system, so that **triggers activate cinematics**. This is not a
+later add-on and not a second detection path. Phase 16b already detects
+the fire moment (the same hook Phase 26 uses for music); a trigger
+names a cinematic sequence the same way it names a pocket (and, after
+Phase 26, a music cue). Firing it can un-fence the pocket, cue music,
+**and** play the cinematic together. A trigger with no `pocketKey`
+(already legal — wakes only individually-opted combatants) must still
+be able to play a cinematic: cinematic is an independent side effect,
+not gated on waking a pocket.
+
+The cinematic player/runtime therefore has three planned callers, not
+two: Sandbox (live-preview editor, first), **trigger fire during
+Play/exploration** (this requirement), and Adventure Play (Lab-authored
+quest cinematics, later). All three call the same runtime against a
+live `Stage`.
+
+### Relative snapshots (locked, 2026-08-21)
+
+Raised at the user's request: a large painted trigger region means the
+party is not guaranteed to be standing where the author placed them
+when the trigger fires, unlike `OnStart`, where units sit on known
+spawn hexes. **Locked:** every move step is relative to **that actor's
+own current hex** at the moment the sequence plays — "hero 1, two
+hexes right" means hero 1 walks `+2` from wherever they stand right
+now, not from the trigger-entry cell and not to a named board marker.
+`OnStart` uses this same relative model; at fight start the current
+hex is simply the spawn hex, so it needs no second, absolute dialect.
+Absolute hex targets (and a trigger/aggro actor plus path preview)
+were requested 2026-08-24 as an add-on, not a replacement — see
+[Phase 29](#phase-29--cinematic-authoring-absolute-moves-trigger-actor-path-preview).
+
+**Confirmed against real fight Lua**, since none of it does this.
+Every walk in the two real Official Pack combat scripts on disk
+(`combat_tutBreach.lua`, `combat_stormcloudMBF.lua`) is
+`CinematicHelper.MoveCinematicUnit(cinematicId, posId, isRunning)` —
+walk `FindCinematicUnit(cinematicId)` to `FindCinematicPos(posId)`,
+where `FindCinematicPos` is `transform.Find(posId).position` on the
+encounter prefab, a baked world point — or `MoveTeamToTarget` against
+a list of those same named `Vector3`s. There is no "+2 hexes" anywhere
+in vanilla; a Lab trigger region cannot reuse that model, because
+there is no fixed prefab Transform to walk toward. Playback still goes
+through the same underlying primitive vanilla uses
+(`MoveCinematicUnitF`, which pathfinds and snaps an impassable dest to
+the nearest passable hex) — only the destination is computed as
+`current OffsetCoord + (dCol, dRow)` instead of a named marker.
+
+**Actor resolution is not one thing.** `hero1`/`hero2` in
+`combat_tutBreach.lua` are spawn-slot `cinematicId` tags
+(`MoveCinematicUnit("hero1","heroPos1")`), and vanilla's own
+`EncounterDefinition.InitializeMetaGameUnit` has an inverted
+empty-string check that often fails to apply that singular
+`cinematicId` in the first place — Lab must not depend on the game
+tagging a party member `hero1`. `combat_stormcloudMBF.lua` instead
+walks `CinematicHelper.GetHeroTeam()`, the live party list, which is
+the reliable one. Character tags (`Legend`, `Gerald`, `Asra`,
+`UnitDefinition.cinematicTags` + `UnitExists`) are a third, later
+concept. Lab's actor id resolves as: `hero:N` → `GetHeroTeam()[N-1]`
+(1-based); `cinematic:<id>` → `FindCinematicUnit` / Phase 18's
+cinematic tag; `combatant:<rowId>` → a Lab combatant row. A missing or
+dead actor no-ops that step — vanilla's own `Find*` methods frequently
+NRE on a miss (documented on `CinematicHelper`), and Lab must not copy
+that.
+
+**Facing is not a walk.** `LookAt(unitsProvider, "Left"/"Right")`
+flips a unit's sprite; it never moves anything. Walk direction stays
+purely `dCol`/`dRow`. Lab needs a separate `face` step (actor + `Left`
+or `Right`, or "face another actor") so "hero 1, two hexes right" and
+"guard, face right" cannot collide into one overloaded field.
+
+**A flat step list cannot express a real intro.** Both real fight
+scripts open with `Parallel` of several `Sequence`s running at once —
+`combat_tutBreach.lua`'s intro is one hero's walk, the curtain/bars,
+the camera pan, and two more heroes' walks, all under one `Parallel`;
+`combat_stormcloudMBF.lua`'s does camera plus `MoveTeamToTarget` plus
+an enemy's own walk the same way. The Lab schema needs a **tree**, not
+a list: `sequence` and `parallel` nodes (the same two combinators
+`CinematicHelperBase` itself is built from) containing leaf steps or
+more nodes.
+
+**Speech balloons, not `ShowDialog`, are the real talk primitive.**
+Both scripts drive nearly every line of dialogue through
+`ShowComment(cinematicId, text, seconds)` paired with
+`PlayInstantAnimation(unit, "Speak")`; the heavier `ShowDialog` tree
+is comparatively rare and can stay a later addition. A `comment` leaf
+(actor + text + duration) is required in v1 or an authored intro plays
+as a mute walk.
+
+**v1 leaf-step vocabulary**, transcribing only what a snapshot player
+needs from `CinematicHelper`'s 159 methods, not the whole class:
+`move` (actor + `dCol` + `dRow` + walk/run → `MoveCinematicUnitF`),
+`wait` (seconds → `Sleep`), `animate` (actor + clip name), `face`
+(actor + `Left`/`Right` or toward another actor → `LookAt`), `comment`
+(actor + text + duration → `ShowComment`), `camera` (follow an actor
+or a `UnitGroup` — `CameraFollowGroup`/`CameraLooksAtGroup`, never a
+named world point, so camera stays relative too), `bars`/`curtain`/
+`hud` (visibility, matching vanilla's own opening framing), and
+`startFight` (legal only inside the encounter's `onStart` sequence;
+ignored anywhere else). Combinators are `sequence` and `parallel`.
+Deferred to a later slice: `ShowDialog` trees, unit spawn/despawn
+(`SpawnUnitI`), and FX.
+
+No field for any of this exists in code yet —
+[`EncounterTriggerModel`](../../../LokrLab/Encounter/EncounterFileModel.cs)
+today has only `Id`, `PocketKey`, and `Music`. The future trigger field
+is `cinematic` (a sequence id), sitting alongside `music` exactly the
+same way: no `pocketKey` still plays it, and it fires at the same Tick
+[`EncounterMusic.Tick`](../../../LokrLab/Encounter/EncounterMusic.cs)/
+[`EncounterMusicRules.Consume`](../../../LokrLab/Encounter/EncounterMusicRules.cs)
+already use for music, not a second detector. Encounter-level hooks
+name a sequence too: `onStart` now, `onEnd`/`onLose`/`onEndTurn` later,
+matching vanilla's own four. Same-hex overlapping triggers resolve the
+same way Phase 26 already does for music: catalog order, first
+still-unfired trigger with a `cinematic` wins, the rest are consumed
+that tick without playing.
+
+**Vanilla's own click-blocking curtain must be driven by the player,
+not left to today's stopgap.** The overlay Lab already fixed once —
+`ScreenHUD/Curtain` on `CinematicManagerComponent` — is a Lua-callable
+helper (`CinematicHelper.SetCurtain(bool up)` does
+`curtain.SetActive(!up)`, so **`SetCurtain(true)` lowers it**) that
+every real vanilla `OnStart` calls early, in parallel with its opening
+walks, once the intro is ready to show the board. No Lab-embedded
+fight ever ran an `OnStart`, so the curtain — active by default in the
+template — stayed up and ate every click; confirmed in-game 2026-08-19,
+raycast diagnostics showed it as the frontmost EventSystem hit over
+both the hex board and the fight HUD. Fixed today by
+[`CinematicCurtainStartFightPatch`](../../../LokrLab/Encounter/Patches/CinematicCurtainStartFightPatch.cs)
+(postfix `Stage.StartFight`, lowers the curtain directly when no
+cinematic ran) — see
+[`lab-embed-cinematic-curtain-blocks-all-clicks.md`](../../issues/resolved/lab-embed-cinematic-curtain-blocks-all-clicks.md).
+That patch stays as the safety net for fights with no authored
+sequence at all, but it is not the real "player cannot click during a
+cinematic" lock — that is `CinematicManagerComponent` itself
+(`isCinematicRunning`, `RunCinematicCoroutine`, cinematic HUD/letterbox,
+skip). The Lab player must play every sequence through that same
+manager path — for `onStart` and for a mid-fight trigger cinematic
+alike, one lock, not a second one invented for triggers — and must
+drive `SetCurtain` the way vanilla scripts do (a `curtain` step lowers
+it once the board should be visible), never re-raising the load
+curtain over a trigger cinematic that plays mid-fight.
+
+**Mid-fight vanilla cinematics (confirmed against Krum'thak, and the
+identical Stormcloud pattern) are ability-queued named keys, not
+painted hexes — a later, fourth caller of the same runtime, not v1.**
+Krum's own ability KV shows the mechanism even though
+`combat_krumcoliseum`'s room Lua itself is not extracted in this repo:
+`krum_main_trait`'s `OnTurnStarted` takes over the camera and queues
+`#KrumFocus` every turn; `krum_dialog_ability`'s first action queues
+`#KrumDialog` or, once the throne phase ends, `#KrumDialogGoDown`;
+`krum_trigger_lightning_ability` queues `#KrumFinishedLightning` once
+its lightning volley finishes. Stormcloud's `mbf_harbinger_main_trait`/
+`mbf_glare_tower_main_trait` do the identical `QueueCinematic` from
+`OnTurnStarted`, and those cinematic bodies are on disk in
+`combat_stormcloudMBF.lua` (camera, bars/HUD, `ShowComment`, sometimes
+`SpawnUnitI`/`MoveCinematicUnit` to named markers, then
+`ReleaseCameraControl`). `QueueCinematicAction` only writes
+`EncounterLogic.queueCinematic`; `LevelManager.FightEndTurnCorutine`
+plays that queued name at end of turn, then `OnEndTurn{turnCount}` —
+the same `Cinematic` dictionary `OnStart` uses. The Lab runtime should
+accept a sequence id from any caller (`onStart`, a trigger, or later
+an ability-queued name) rather than hard-coding "only triggers can
+start a cinematic"; wiring an actual `QueueCinematic`-equivalent hook
+for a Lab-authored boss is deferred, not part of this lock.
+
+**Still open, does not block this lock:** whether `ScreenHUD/Curtain`
+is an opaque cover or only a raycast-eater (only changes whether a
+`curtain` step can stay up mid-playback; the `CinematicManagerComponent`
+lock is required either way); the exact pause mechanism for
+exploration/input while a trigger cinematic plays (vanilla's own
+`OnStart` blocks until `StartFight()`; the Lab analog should pause the
+same way until the sequence finishes); Sandbox's live-preview editor
+UX. None of these change the schema above.
+
+**Why this phase matters beyond Encounter Creator's own scope.**
+`shared-encounter-runtime-api.md` Phase 4 found that whether a fight
+can safely defer hero spawning until after `Stage.CreateBoard` exists
+(matching Sandbox's own timing, eliminating a whole class of
+stale-reference bug — see `adventure-quest-lab-encounter-stale-hexgriditem-after-board-resize.md`)
+depends entirely on whether an authored `OnStart` cinematic might
+reference a hero by id before spawn. Verified this session, reading
+real shipped room Lua
+(`docs/character-reference/_extracted/base-game/resources/filter-Skill/*.txt`)
+plus the decompiled source directly:
+
+- `LevelManager.SetupHexasBeingHiddenByProps`/`FadePropsHiddingUnit` —
+  confirmed harmless regardless of hero-spawn timing. The hex→prop map
+  is built purely from level geometry (hex positions vs. prop sprite
+  bounds), never from units; `FadePropsHiddingUnit` (the only thing
+  that reads it) has exactly one caller in the whole decompiled
+  source, `Stage.UnitEnteredNode` — a per-movement-step event, not a
+  one-time fight-start call. Even today, with heroes spawned early, a
+  hero's starting hex gets no prop-fade correction until it first
+  moves.
+- `encounterLogic.init()` — confirmed harmless. Every real shipped
+  room that defines `init` (`combat_skillTestForest1`/`Mountain1`/
+  `Wasteland1.txt`, three of the four real room-Lua samples available
+  in this repo) uses it for exactly one thing:
+  `cinematicHelper.InstantiateDynamicSoundGroup(...)`, preloading a
+  music bank. `EncounterHelper.CreateScript()`'s own global
+  registration list (`encounterHelper`/`cinematicHelper`/`UnitGroup`/
+  `Ease`/`abilitiesHelper`/`Color`) gives room Lua no direct "party" or
+  "heroes" handle at all, so there is no natural way for `init` to
+  reference a hero even if it wanted to.
+- **The real fork point: the `OnStart` cinematic itself**, which runs
+  between `InitializeEncounter` and `Stage.StartFight` and routinely
+  references specific spawned units by id (confirmed:
+  `combat_woodscrossroads`'s own `OnStart` cinematic does exactly this
+  lookup — see `LokrPatch.CinematicOverrideAnimationNullUnitPatch`'s
+  own history). Deferring hero spawn to `Stage.StartFight` is safe
+  only for a fight with no authored cinematic to break.
+
+Net: safe to defer today for **Lab-authored quests specifically**
+(`AdventureQuestEncounterOverridePatch`, confirmed `cinematic == null`
+via this session's own diagnostic logging) but not for the
+vanilla-room-name-claim path (`EncounterCampaignOverridePatch`, always
+points at a real room that may carry a real authored cinematic). Once
+this phase gives Lab-authored content its own cinematic concept, "does
+this fight have one" becomes the uniform rule for all three contexts,
+not a per-path guess.
+
+**Out of scope:** full quest/dialog-tree authoring across multiple
+encounters — that is Custom Adventures'
+([extensions.md](../not-started/extensions.md)) job, not a single
+room's script. Rewriting or intercepting a locked vanilla room's own
+Lua. A second Lua VM or sandbox — reuse MoonSharp/`UserData` the way
+`EncounterHelper.CreateScript()` already does.
+
+### v1 implementation (2026-08-21, not yet confirmed in-game)
+
+Built exactly the schema and compiler design the "Relative snapshots"
+research lock above specifies — a compiler onto vanilla's own
+`Cinematic`/`CinematicItem` tree, not a second interpreter:
+
+- **Schema v24**
+  ([`EncounterCinematicModel.cs`](../../../LokrLab/Encounter/EncounterCinematicModel.cs)):
+  `EncounterCinematicStep` (the `move`/`wait`/`animate`/`face`/`comment`/
+  `camera`/`bars`/`curtain`/`hud`/`startFight`/`sequence`/`parallel`
+  leaf/group vocabulary the lock specified, `dCol`/`dRow` deltas, no
+  named markers) and `EncounterCinematicModel` (id + root step list).
+  `EncounterFileModel.Cinematics` (the catalog), `.OnStartCinematic`
+  (encounter-level hook), and `EncounterTriggerModel.Cinematic`
+  (per-trigger hook, parallel to `Music`) parse/serialize in
+  [`EncounterFileModel.cs`](../../../LokrLab/Encounter/EncounterFileModel.cs)
+  the same nested-array-extraction way `Rules` already does, recursively
+  for `children`.
+- **Rules layer**
+  ([`EncounterCinematicRules.cs`](../../../LokrLab/Encounter/EncounterCinematicRules.cs)):
+  `Consume` mirrors [`EncounterMusicRules.Consume`](../../../LokrLab/Encounter/EncounterMusicRules.cs)
+  exactly (catalog-order wins, every overlapping trigger consumed, no
+  `pocketKey` requirement) with its own independent `fired` tracking —
+  a trigger's music and cinematic cues consume separately. `ContainsStartFight`
+  and `ValidateForContext` enforce the `startFight`-only-in-`OnStart`
+  rule. `Add`/`Rename`/`Remove`/`MintCinematicId` manage the catalog,
+  cascading id changes onto `OnStartCinematic` and every trigger.
+- **Actor resolution**
+  ([`EncounterCinematicActors.cs`](../../../LokrLab/Encounter/EncounterCinematicActors.cs)):
+  `hero:N` resolves through vanilla's own live `CinematicHelper.GetHeroTeam()`;
+  `cinematic:<id>` through vanilla's own `FindCinematicUnit` (already
+  tagged at spawn by `EncounterCinematicTags`); `combatant:<rowId>`
+  through a new shared registry every spawn path publishes into
+  (`EncounterRoster.Spawn`, `EncounterCampaignSubstitution.PlaceHeroes`/
+  `SpawnEnemiesAndDecorations`). A missing/dead actor resolves to null;
+  every leaf no-ops on null rather than throwing. `RelativeWorld`
+  computes `current OffsetCoord + (dCol, dRow)` via `HexToCenter`,
+  exactly the lock's math, with a same-position fallback if the board
+  isn't available.
+- **Runtime player**
+  ([`EncounterCinematic.cs`](../../../LokrLab/Encounter/EncounterCinematic.cs)):
+  `Arm`/`Tick`/`Reset` mirror `EncounterMusic`'s shape. `Play` compiles
+  a sequence's step tree into a real `CinematicHelper`-built `Cinematic`
+  (`Sequence`/`Parallel` combinators; leaves call `MoveCinematicUnitF`,
+  `Sleep`, `PlayInstantAnimation`, `LookAt`, `ShowComment`,
+  `CameraFollowGroup`, `SetCinematicBarsVisibility`/`SetCurtain`/
+  `SetIngameHudVisibility` directly, or wrap them in
+  `CinematicItemWithDelegate` when the primitive itself isn't already a
+  `CinematicItem`) and hands it to
+  `CinematicManagerComponent.RunCinematic` — the same click-lock/HUD/skip
+  path vanilla uses, for `OnStart` and trigger-fired playback alike, per
+  the lock's "one lock, not a second one" rule. `comment`'s balloon
+  anchors through vanilla's own `FindCinematicUnit(cinematicId)` lookup,
+  so only `cinematic:<id>` actors get a real anchor today — `hero:N`/
+  `combatant:<rowId>` actors show an unanchored (but harmless) balloon
+  until they also carry a cinematic tag; documented as a known v1 gap,
+  not silently swallowed.
+- **`OnStart` gating**
+  ([`EncounterCinematicStartFightPatch.cs`](../../../LokrLab/Encounter/Patches/EncounterCinematicStartFightPatch.cs)):
+  a `Stage.StartFight` Prefix defers (returns `false`) when an
+  `OnStartCinematic` is armed and unplayed, plays it, and its compiled
+  `startFight` leaf calls the real `Stage.StartFight()` back through a
+  reentry guard — reproducing vanilla's own "cinematic unblocks the
+  fight" shape exactly. [`CinematicCurtainStartFightPatch`](../../../LokrLab/Encounter/Patches/CinematicCurtainStartFightPatch.cs)
+  is untouched and still covers the no-`OnStart` case.
+- **Wiring:** `Arm`/`Tick`/`Reset` added at every site
+  `EncounterMusic` already uses — `EncounterRoster.Spawn`,
+  `EncounterCampaignOverridePatch`, `AdventureQuestEncounterOverridePatch`,
+  the embed's own `Stage.Update` replacement
+  (`EmbeddedFightStagePatch`), a new `EncounterCinematicTickPatch`
+  postfix alongside `EncounterMusicTickPatch` for non-embed fights,
+  and every existing `EncounterMusic.Reset()` call site
+  (`EncounterSandbox`/`EncounterEdit.Disarm`, `AdventurePlay.Stop`/
+  `HandleTransition`, `EncounterMusicFightEndPatch`).
+- **Setup UI:** a new Cinematics catalog (Node Tree folder + rows,
+  mirroring Triggers) with
+  [`EncounterCinematicStepEditor`](../../../LokrLab/Encounter/EncounterCinematicStepEditor.cs) —
+  an Add-step menu, collapsible cards per step (mirroring
+  `EncounterRulesEditor`'s shape) with up/down reorder buttons since
+  step order matters, and recursive nested editors for `sequence`/
+  `parallel` children. `OnStart Cinematic` picker on the encounter root;
+  `Cinematic` picker on each trigger, next to `Music`.
+- **Tests:**
+  [`EncounterCinematicRulesTests.cs`](../../../LokrModding.Tests/LokrLab/EncounterCinematicRulesTests.cs)
+  (`Consume` catalog-order/overlap/independent-of-music-fired,
+  `ContainsStartFight`/`ValidateForContext`, catalog Add/Rename/Remove)
+  plus v24 round-trip and old-schema-default tests in
+  `EncounterFileModelTests.cs`. Actor resolution, the hex-delta math,
+  and the vanilla-`Cinematic` compiler are Unity-dependent and cannot
+  be xUnit-tested in this repo's harness — confirmed to *compile*
+  against the real game assemblies (every `CinematicHelper`/
+  `CinematicManagerComponent`/`CinematicItemWithDelegate` signature
+  this phase assumed turned out correct on the first build), but not
+  yet run.
+
+**Still needed before this can be called done, not just "code
+complete":** an in-game Sandbox pass authoring a trigger-fired
+sequence and an `OnStart` sequence, confirming the curtain/HUD/skip
+behavior matches vanilla's own framing, and confirming the `comment`
+anchoring gap above is as harmless in practice as `FindCinematicUnit`'s
+own warn-not-throw miss behavior suggests. Ability-queued mid-fight
+cinematics (Krum/Stormcloud's `QueueCinematic` pattern) remain the
+deferred fourth caller, unimplemented, per the lock.
+
+### First in-game Sandbox pass (2026-08-21) — five bugs found, four fixed
+
+Ran exactly the in-game pass called for above: a test encounter's
+`OnStartCinematic` (hud/bars/comment/parallel camera+move+face+animate/
+wait/bars/hud/curtain/startFight) and a `test_trigger`-fired `Cinematic`
+(comment/move). Root-caused via `LogOutput.log`, not guesswork. Four
+fixed, all 433 xUnit passing after each:
+
+1. **Fixed — curtain lowered on the wrong `Stage.StartFight` call.**
+   `CinematicCurtainStartFightPatch`'s Postfix logged "lowered the
+   curtain" *immediately* on `EncounterCinematicStartFightPatch`'s gated
+   (first, intercepted) call, not just the real one at the end — a
+   Harmony postfix on one patch class still runs even when a different
+   patch class's prefix on the same method returns `false`. This left
+   the whole `OnStart` intro unprotected from frame one: the player
+   could click through the curtain and pan/zoom the camera freely
+   during what should have been a blocked cinematic. Fixed via a new
+   `EncounterCinematicStartFightPatch.JustGatedThisCall` flag the
+   curtain Postfix checks.
+2. **Fixed — mid-fight trigger cinematic could soft-lock the fight.**
+   `EncounterCinematic.Tick` fired a trigger cinematic the instant a
+   GoodSide unit's `HexGridItem.coord` entered the region — which
+   updates before that unit's own move coroutine finishes walking
+   there. A cinematic `move` step (or `RunCinematic`'s own
+   `StartCinematicHud`/`EndCinematicHud` HUD takeover) racing the still-
+   resolving player move left the ability bar hidden and end-turn
+   unresponsive; confirmed in-game as a genuine stuck fight (log ends
+   mid session with `UIFightNavController` oscillating `DEFAULT`/`HUD`
+   and vanilla's own `MoveAndSkillInterface` logging `ROOOOOOOOTED` —
+   the unit had a zeroed walk budget). Fixed by deferring the whole
+   tick (not just the play call, so `Consume`'s trigger-fired
+   bookkeeping doesn't run either) while any unit's `Unit.IsStuffHappening`
+   is true — the same "only touch the board at a guaranteed-idle
+   point" principle vanilla's own `LevelManager.FightEndTurnCorutine`
+   uses for its Lua `QueueCinematic` mechanism, without needing to hook
+   that vanilla, Lua-registry-backed system directly.
+3. **Fixed — `CanvasHUDBars` inactive, so the `bars` step silently
+   failed.** `CinematicManagerComponent.Start()` only enables
+   `canvasHUDBars` when `LevelManager.runCinematics` was true at scene
+   load, never the case for a Lab-embedded fight; every `bars` step's
+   tween coroutine failed with `Coroutine couldn't be started because
+   the game object 'CanvasHUDBars' is inactive!`, confirmed on every
+   run in the log. Fixed by forcing that GameObject active in
+   `EncounterCinematic.Play` before compiling/running — harmless on a
+   real room where it is already active.
+4. **Also fixed in the same pass — `comment` balloon was fully
+   invisible, not just unanchored.** The v1 gap noted above understated
+   the symptom: `ShowComment`'s `FindCinematicUnit(cinematicId)` miss on
+   a `hero:N`/`combatant:<rowId>` actor (or an empty actor) doesn't
+   degrade to an unanchored-but-visible balloon — it shows nothing at
+   all (confirmed in-game: `Could not find cinematicEntity`/
+   `...cinematicUnit` warnings, no balloon, matching the user's "not
+   sure what a balloon is supposed to look like"). Fixed by having the
+   compiled `comment` step's id provider lazily tag the resolved unit's
+   GameObject with its own actor id via `CinematicHelper.AddCinematicIds`
+   the first time it runs, so `FindCinematicUnit` finds it; units
+   without a pre-existing `CinematicIdsComponent` still degrade
+   harmlessly (best-effort, try/catch).
+5. **Unresolved — authored `camera` step's follow not visibly
+   panning.** The `OnStart` cinematic's `CameraFollowGroup(GoodSide)`
+   step ran (the overall sequence completed normally) but the camera
+   never visibly moved, with no errors logged for that step
+   specifically. Hypothesis: same class of bug as #3 — a Lab-embedded
+   fight scene not replicating some GameObject/component activation
+   state a real campaign room has (`CinematicManagerComponent` has
+   distinct `gameplayCamera`/`cinematicCamera` fields; if the second
+   one isn't the one actually driving `Camera.main` in this scene,
+   `CameraFollowGroup` would target a component nobody renders
+   through) — but unconfirmed without live debug logging. Filed as
+   [`cinematic-camera-follow-not-visible.md`](../../issues/unresolved/cinematic-camera-follow-not-visible.md)
+   rather than guess-patched blind.
+
+### Second in-game pass (2026-08-21) — same four symptoms recurred unchanged
+
+Re-tested after the four fixes above (LokrLab 0.12.196, freshly rebuilt
+and confirmed redeployed). User report: "Nothing seems to have changed.
+All the same problem" — camera still static and player-pannable during
+`OnStartCinematic`, the trigger `Cinematic` still leaves the ability bar
+gone and end-turn unresponsive, still no visible comment balloon, and
+death still leaves combat stuck. All four symptoms recurring completely
+unchanged after four independent, mechanism-level fixes is itself a
+signal: it is more consistent with one shared root cause (or a stale
+build never actually loading) than four independent misdiagnoses.
+
+Rather than guess a fifth time, added targeted, easy-to-grep
+`[CinematicDebug]` logging (LokrLab 0.12.197) at every decision point
+in the chain instead of patching further blind:
+
+- `EncounterCinematic.Arm`/`Play`/`CompileStep` — entry/compile-time
+  trace of every step kind compiled, `canvasHUDBars`/`curtain`
+  active-state snapshots before and immediately after `RunCinematic`,
+  and full exception `ToString()` (was `.Message`, hiding the stack
+  trace) if compiling or running throws.
+- `EncounterCinematic.Tick` — edge-triggered logs when the
+  `IsStuffHappening` deferral starts/stops (naming the busy unit), and
+  when a trigger is actually consumed and its cinematic fired.
+- A new `WatchCinematicRunningFlag` watchdog inside `Tick`: logs the
+  instant `CinematicManagerComponent.isCinematicRunning` flips true or
+  false, and a warning every 5 real-time seconds it stays true — directly
+  tests the "a cinematic's `RunCinematicCoroutine` never reaches
+  `EndCinematicHud`" hypothesis, which would explain all four symptoms
+  at once (per base-game docs, `EndCinematicHud` is what restores the
+  ingame HUD/ability-bar interactivity and clears `isCinematicRunning`;
+  a coroutine stuck on one un-completing leaf explains a permanently
+  hidden ability bar, an unresponsive end-turn, and (if death-flow
+  checks also gate on that same flag) a stuck post-death screen, without
+  three separate root causes).
+- Per-leaf runtime logs (not just compile-time) in `move`/`face`/
+  `animate`/`comment`: actor-id resolution result, `unitView` presence,
+  and (for `move`) the computed source/delta/destination — so a stuck
+  leaf is identifiable by which `[CinematicDebug]` line is the last one
+  printed before the log goes quiet for that cinematic.
+- `LogCameraDiagnostics` (compile-time, on every `camera` step): dumps
+  `Camera.main`'s name/position/orthographic size plus a reflection
+  read of `CinematicManagerComponent`'s private `gameplayCamera`/
+  `cinematicCamera` fields (component type, GameObject name,
+  `activeInHierarchy`, `enabled`, position) — directly tests the
+  camera-follow hypothesis from bug #5 above.
+- `EncounterCinematicStartFightPatch.Prefix` and
+  `CinematicCurtainStartFightPatch.Postfix` — log `HasPendingOnStart`/
+  `allowReentry`/`JustGatedThisCall` and curtain active-state on every
+  call, to directly confirm or refute bug #1's fix is actually taking
+  effect this time.
+
+Plugin version bumped (0.12.196 -> 0.12.197) specifically so the
+existing "`{Name} v{Version} loaded`" boot log line lets a next pass
+confirm the rebuilt DLL is the one actually running before reading any
+further log lines — ruling out a stale-build explanation before
+re-diagnosing anything. 433/433 xUnit passing; deployed DLL's embedded
+version string confirmed to read `0.12.197` post-build.
+
+### Third in-game pass (2026-08-21) — root-caused via the new logging, two real fixes
+
+User ran three Sandbox sessions against the same `LogOutput.log`. The
+new `[CinematicDebug]` lines confirmed the earlier four fixes are all
+correctly deployed and firing (`hero:1` resolves and moves/animates,
+`IsStuffHappening` deferral works, curtain gating is correct, HUD bars
+force-active), and gave hard evidence for the two still-open symptoms:
+
+1. **Root-caused — camera never follows, pan/zoom stays live.** The
+   earlier reflection dump targeted `CinematicManagerComponent` for
+   `gameplayCamera`/`cinematicCamera` and found neither field (logged
+   every time: "field ... not found via reflection"). Base-game docs
+   confirm those two fields actually live on **`CameraBase`**
+   (`MonoSingleton<CameraBase>`), not `CinematicManagerComponent` —
+   `StartCinematicHud` presumably still sets
+   `gameplayCamera.CameraAdjust=false`/`cinematicCamera.CameraAdjust=true`
+   on the right object internally, but a Lab-embedded fight scene may
+   hold a stale/duplicate `CameraBase` (the same class of "lab backdrop
+   vs. the hole" duplicate-instance issue `EmbeddedSceneCameraBasePatch`
+   already works around for `Camera.main` alone, per its own doc
+   comment) such that the toggle never reaches the live instance the
+   player actually sees. Fixed by having `EncounterCinematic.Play`
+   read `MonoSingleton<CameraBase>.Instance` itself and force
+   `gameplayCamera.CameraAdjust=false`/`cinematicCamera.CameraAdjust=true`
+   directly before compiling, with a matching restore
+   (`true`/`false`) appended as the very last item of every compiled
+   sequence — independent of whatever vanilla's own
+   `StartCinematicHud`/`EndCinematicHud` do internally. `LogCameraDiagnostics`
+   also now reads the correct type.
+2. **Hardened — trigger cinematic intermittently left the ability bar
+   hidden.** User: cinematic_2 restored the HUD on the first Sandbox
+   run but not an outwardly identical second run; this class's own
+   `isCinematicRunning`-based watchdog showed *identical* timing both
+   times (0.8s), so the difference is downstream of that flag. Base-game
+   docs on `PowerBarsVisibility` (the actual ability/AP-bar slider,
+   separate from `CinematicManagerComponent`) note `ShowHudInGame` only
+   restores `Time.timeScale`/calls `ShowHud`/`ShowPowerBarButtons`
+   *"if not hidingHUD"* — a `hidingHUD` flag cleared asynchronously by
+   `HideHudInGame`'s own tween `OnComplete`. A restore call landing
+   while `hidingHUD` is still true (a race, not a permanent break) would
+   silently no-op with no error logged, exactly matching "worked once,
+   didn't the next time" with no visible difference in our own timing.
+   Rather than patch that vanilla race directly, appended
+   `SetIngameHudVisibility(true)` + `SetCinematicBarsVisibility(false)`
+   as the last two items of every compiled sequence (idempotent no-ops
+   when the author's own steps already did this, like `cinematic_1`) so
+   the ability bar gets a second, later-timed chance to actually show.
+   Added `LogPowerBarsState` (`IsDoingStuff`/`isActive`/`barTweening`/
+   `hidingHUD`/`Time.timeScale`) at both ends of `Play` to confirm or
+   refute this mechanism directly if it recurs.
+3. **Not (yet) tied to cinematics — stuck after GoodSide dies.** The
+   `LogOutput.log` for the user's third run (the one testing death) shows
+   the freeze happening while **no cinematic was active or ever fired**
+   in that session (no `Tick: trigger consumed` line appears at all
+   before the log goes silent) — ruling out a stuck `isCinematicRunning`
+   as the cause for this specific capture. The log shows the classic
+   vanilla `ROOOOOOOOTED` (zeroed walk budget) message from enemy AI
+   right as `EncounterExploration` aggroes the pocket, then several
+   `Tick` idle/busy transitions across three units, then nothing further
+   ever logs — consistent with the main thread genuinely hanging (not
+   just a state flag stuck), most likely in vanilla's own AI pathing
+   after a rooted unit rather than in this phase's code. Needs a repro
+   that never touches `OnStartCinematic`/a trigger `Cinematic` at all to
+   confirm whether this is pre-existing and unrelated to Phase 27, or a
+   fresh log where a cinematic genuinely was mid-flight at the freeze
+   moment.
+
+Also fixed the test encounter's two `comment` steps, which had no
+`actor` field at all (an authoring gap in the original test data, not a
+code bug) — explains "not sure what a balloon is supposed to look
+like" from the first pass, since `ShowComment` had nothing to anchor to
+either way. Both now target `hero:1`.
+
+LokrLab bumped to 0.12.198 (real behavioral fixes, not just logging);
+433/433 xUnit passing; deployed DLL confirmed to read `0.12.198`
+post-build. Awaiting the user's next `LogOutput.log`.
+
+### Fourth in-game pass (2026-08-21) — ability bar confirmed fixed; camera and death-stuck root-caused further
+
+User ran three more Sandbox sessions against 0.12.198's log. Ability
+bar restoration held for all three runs (item 2 above is confirmed
+fixed). Camera and comment balloon still failed; death-stuck got a much
+narrower repro.
+
+1. **Root-caused — camera pan/zoom stays live during a cinematic.**
+   `0.12.198`'s own diagnostics prove `ForceCameraAdjust` genuinely sets
+   `gameplayCamera.CameraAdjust=false`/`cinematicCamera.CameraAdjust=true`
+   on the correct live `CameraBase` every time (the fix from the third
+   pass above is real) — so item 1's "stale duplicate CameraBase" theory
+   was wrong; the flags were never the problem. The actual mouse-drag
+   pan and scroll-wheel zoom in a Lab-embedded fight are not vanilla's
+   `CameraBaseMousePan` at all: `EmbeddedFightCameraPatches` fully
+   replaces its `LateUpdate` (a Harmony prefix that returns `false`
+   unconditionally whenever `EmbeddedFightHost.IsActive`) with its own
+   hole-aware drag/zoom implementation, and that replacement never once
+   checked `CinematicManagerComponent.isCinematicRunning`. `CameraAdjust`
+   was never wired to it either way. Fixed by adding an
+   `isCinematicRunning` check to the top of that prefix: while a Lab
+   cinematic is running, the prefix now returns `false` and does nothing
+   at all, blocking drag and wheel zoom outright — the same effect the
+   curtain has on clicks, just for camera input instead.
+2. **Root-caused — camera never visibly follows a `camera` step's
+   target.** `CompileCamera` used vanilla's own
+   `CinematicHelper.CameraFollowGroup`, which drives
+   `CinematicCamera.LateUpdate` through `CameraBase.KeepTargetsOnCamera`.
+   That exact method is already Harmony-prefixed off by
+   `EmbeddedFightKeepTargetsOnCameraPatch` whenever
+   `EncounterCamera.SuppressFightAutofocus` is true — which is simply
+   `EncounterSandbox.IsArmed`, true for every Sandbox test run. That
+   patch exists because vanilla's own autofocus math is fullscreen-
+   `CameraWindow`-based and lands in the wrong place inside the Lab
+   embed hole (`docs/issues/resolved/sandbox-encounter-camera-autofocus-wrong.md`
+   — the same known, deliberately-not-yet-fixed limitation), so
+   unblocking it for cinematics too would trade "does not move" for
+   "moves to the wrong place," not a real fix. Instead of touching that
+   patch, `CompileCamera` no longer calls `CameraFollowGroup` at all: it
+   now sets a static follow target (a `UnitGroup` or single actor id)
+   that a new `TickCameraFollow`, called every frame from
+   `EncounterCinematic.Tick`, drives directly — averaging the followed
+   group's live `unitView` world positions (or one actor's position),
+   lerping `CameraBase.transform.position` (and the hole camera's
+   transform) toward it, and reusing `EncounterCamera.ClampPlayPosition`
+   for authored-bounds clamping. This is genuinely hole-aware (same
+   `ScreenToWorldPoint`/hole-camera approach `EmbeddedFightCameraPatches`
+   already uses for drag pan) rather than reusing the known-wrong vanilla
+   math. The follow target clears in the same trailing-restore delegate
+   that already resets `CameraAdjust` at the end of every cinematic.
+3. **Still unresolved — comment balloon never visible.** All resolution
+   steps report success in the log (`hero:1` resolves, `AddCinematicIds`
+   succeeds, `idProvider` returns the tagged id) with no exception
+   anywhere, so `CommentViewManager.ShowComment`'s `Find(cinematicId)`
+   is succeeding and *something* is being instantiated — it just is not
+   visible. Added `LogCommentContainerState` (dumps
+   `CommentViewManager.commentContainer`'s active state and full parent
+   chain right before `ShowComment` fires) to test the same "inactive
+   ancestor swallows Lab-embedded UI" pattern already confirmed for
+   `canvasHUDBars` in the first pass, rather than guess a fix blind
+   again. Needs the next `LogOutput.log`.
+4. **Narrowed, not yet root-caused — stuck after a loss.** New user
+   detail: winning or losing after the authored `Cinematic` trigger
+   works every time; losing after the fight starts purely from
+   `EncounterExploration` aggro range (no manual trigger at all) stays
+   stuck. The `0.12.198` log for this exact repro shows
+   `EncounterExploration: pocket 'island' aggroed, 2 unit(s) woken`
+   mid-fight, then several frames of this class's own `Tick`
+   `IsStuffHappening` defer/resume pairs for the newly-woken
+   `BanditArcher`/`BanditRaider`, then the log goes completely silent
+   with no exception — and critically, **no `[CinematicDebug]` line
+   appears anywhere in this repro's log at all**: no cinematic ever
+   armed, compiled, or ran. This rules out Phase 27's own code as the
+   cause outright; the freeze is somewhere in vanilla's AI/turn
+   resolution or `EncounterExploration`'s mid-fight pocket-wake path
+   reacting to a `ROOOOOOOOTED` (zero walk-budget) unit, both pre-existing
+   systems this phase never touches. Filed separately as
+   `docs/issues/resolved/exploration-aggro-loss-soft-lock.md` rather
+   than continue investigating it under Phase 27 — it needs its own
+   targeted logging pass, not another guess bundled in with cinematics.
+
+LokrLab bumped to 0.12.199 (two more real behavioral fixes plus one
+more diagnostic-only addition); 433/433 xUnit passing; deployed DLL
+confirmed fresh post-build. Awaiting the user's next `LogOutput.log` for
+the comment balloon, plus a from-scratch death-stuck repro for the newly
+filed separate issue.
+
+### Fifth in-game pass (2026-08-21) — camera confirmed fixed; balloon and death-stuck need deeper tools
+
+User confirmed **the camera now works** (both fixes from the fourth pass
+hold) across a couple of runs, including with an imported base-game
+character in place of a custom rig (ruling out a custom-rig gap as the
+balloon's cause too). Two items remain:
+
+1. **Comment balloon still invisible.** The new
+   `LogCommentContainerState` diagnostic shows `commentContainer` fully
+   active in the hierarchy with no inactive ancestor at all (`Comment`
+   under `CommentManager`, both `active=True`) -- ruling out the
+   "inactive ancestor swallows Lab UI" pattern that explained the
+   ability bar. Since the container itself is fine, the next question is
+   what `CommentViewManager.ShowComment` actually instantiates inside
+   it. Added `CommentViewManagerDebugPatch` (Harmony postfix on
+   `CommentViewManager.ShowComment`) to dump the balloon child's active
+   state, world position, and nearest ancestor `Canvas`
+   (`renderMode`/`worldCamera`/`sortingOrder`) and `CanvasGroup.alpha`
+   right after it is created -- the same class of check (Screen Space -
+   Camera canvas tied to a stale/wrong camera reference, or a
+   `CanvasGroup` alpha stuck at 0) that explained the camera-follow bug's
+   root cause. Diagnostic only; needs the next `LogOutput.log`.
+2. **Death-stuck still happens; log reached its diagnostic limit.** A
+   second, independent capture reproduced the exact same signature as
+   the fourth pass with different unit instances: the `'island'` pocket
+   aggroes a `BanditArcher`/`BanditRaider` pair mid-fight, then the log
+   goes **completely silent** -- not just silent from this phase's own
+   `[CinematicDebug]` lines, but with zero further Unity console output
+   of any kind (no more UI click/nav events either). That total silence
+   points at a genuine main-thread hang (an unyielding loop or deadlock,
+   most likely in vanilla's own AI/pathing for the newly-woken unit)
+   rather than a recoverable per-frame exception, since Unity normally
+   does log uncaught exceptions from `MonoBehaviour.Update`. This is
+   past what managed log-line diagnosis alone can resolve; see the
+   updated `docs/issues/resolved/exploration-aggro-loss-soft-lock.md`
+   for what a debugger-attach or hang-dump investigation would need to
+   check next, and whether a win (not just a loss) with this same pocket
+   also hangs.
+
+LokrLab bumped to 0.12.200 (one diagnostic-only patch, no behavioral
+change this round); 433/433 xUnit passing; deployed DLL confirmed fresh
+post-build. Awaiting the user's next `LogOutput.log` for the balloon.
+
+### Sixth in-game pass (2026-08-21) — comment balloon: found a real candidate cause plus a real timing gap
+
+`CommentViewManagerDebugPatch`'s dump on `0.12.200`'s log showed the live
+balloon instance (`DialogCommentBaloonComicNew(Clone)(Clone)`) is fully
+active, alpha 1, and positioned at a plausible world point (matching the
+camera's own position/forward -- expected for a `ScreenSpaceCamera`
+canvas with no further anchor override) -- so the balloon genuinely
+exists and by these numbers should render. Two things stood out:
+
+1. **A likely-stale `worldCamera` reference.** The balloon's own nested
+   `Canvas` (independent of the container's canvas, `sortingOrder=2`)
+   has `renderMode=ScreenSpaceCamera` and a serialized `worldCamera`
+   that only matched by *name* ("WorldCamera") in the log, not confirmed
+   identity -- exactly the class of bug `EmbeddedSceneCameraBasePatch`
+   already works around for `Camera.main` (a Lab-embedded fight scene
+   can hold more than one GameObject with that name). Fixed
+   `CommentViewManagerDebugPatch` to compare instance ids against
+   `EncounterCamera.ResolveHoleCamera()` (the same camera drag/zoom/
+   follow already use) and force-reassign `canvas.worldCamera` onto it
+   whenever they differ, logging the identity check either way so the
+   next log confirms whether this was ever actually the mismatch.
+2. **The `comment` step likely does not block the sequence for its
+   authored `seconds`.** The user's own hint ("actions happen pretty
+   quickly, maybe it needs time to hang on") lines up with the numbers:
+   the whole `cinematic_1` sequence was measured completing in ~2.4s
+   (`isCinematicRunning` watchdog) despite `comment`'s authored `seconds:
+   2` being sequenced *before* a `parallel` block containing a move,
+   face, and animate, followed by a separate `wait: 0.5`. If `comment`
+   actually blocked for its full 2 seconds first, total runtime should
+   exceed 2.5s by a comfortable margin (move/animate take real time on
+   top); a 2.4s total instead suggests `CinematicHelper.ShowComment`'s
+   `CinematicItem` completes near-instantly and only the *balloon's own*
+   destroy-after-`time` coroutine actually waits -- meaning the balloon's
+   2-second lifetime was overlapping with the hero moving/animating and
+   the camera panning to follow, all of which could easily draw the
+   player's eye away from a small, screen-centered balloon. Added
+   `Time.realtimeSinceStartup` to both the `comment` step's `idProvider`
+   log and the `move` step's actor-resolve log so the next capture
+   directly measures the real gap between them and confirms or refutes
+   this. Also bumped the test encounter's two `comment` steps from
+   `seconds: 2` to `seconds: 5` (test-data change only, not a schema/code
+   change) purely to remove "too quick to notice" as a variable for the
+   next test pass.
+
+LokrLab bumped to 0.12.201 (one real fix attempt -- the camera force-
+reassign -- plus two new timing diagnostics, no other behavioral change);
+433/433 xUnit passing; deployed DLL confirmed fresh post-build. Awaiting
+the user's next `LogOutput.log`.
+
+### Seventh through tenth in-game passes (2026-08-21/22) -- balloon paused, everything else confirmed
+
+Four more passes ruled out every remaining candidate for the invisible
+`comment` balloon (camera identity, non-blocking timing, layer culling,
+early deactivation, a null `DialogBalloonComponent.tracking`, and a
+stale `Camera.main` cache in vanilla's own `DialogBalloonComponent.Awake`)
+without ever reproducing a visible balloon. Two real, confirmed-harmless
+fixes were kept (`DialogViewConfigComponent` tagging in
+`EncounterCinematic.CompileComment`; a Harmony postfix reassigning
+`DialogBalloonComponent`'s private `mainCamera` field). Per the user's
+request ("Everything else in cinematics works, so I will return to this
+issue later"), all `[CinematicDebug]` diagnostic logging was removed
+(LokrLab 0.12.205) and the issue stays open, paused, at
+[`docs/issues/unresolved/cinematic-comment-balloon-not-visible.md`](../../issues/unresolved/cinematic-comment-balloon-not-visible.md)
+-- full pass-by-pass detail lives there and in `CLAUDE.md`, not
+duplicated here. Every other Phase 27 symptom (trigger firing, relative
+move, curtain, camera pan/zoom block, camera follow, ability-bar
+restore, `startFight` gating, and the separately-filed
+`docs/issues/resolved/exploration-aggro-loss-soft-lock.md` death-stuck
+case) is confirmed working in-game.
+
+### First Adventure Play pass with a trigger cinematic (2026-08-22) -- ability bar regressed, root-caused for real
+
+The "ability-bar restore" item above had only ever been confirmed in
+Sandbox. The user's first Adventure Play test of a Lab-authored quest's
+substituted Encounter (start cinematic + exploration both worked)
+reproduced the exact same symptom on the trigger cinematic: after it
+finished, only the initiative bar was visible, with no ability bar and
+no way to end turn. `LogOutput.log` showed no exception anywhere in
+either the working `OnStartCinematic` run or the broken trigger run --
+both looked identical from the outside, again pointing at something
+downstream of any flag this class itself watches.
+
+Rather than add more logging, read vanilla's own decompiled
+`CinematicHelper`/`PowerBarsVisibility` source directly. This
+disproved the "second, later-timed chance" theory the earlier Sandbox
+fix rested on: `CinematicHelper.SetIngameHudVisibility(bool)` compiles
+to `MonoSingleton<PowerBarsVisibility>.Instance.isActive = value;` --
+literally nothing else. It never calls `ShowHud()` or
+`ShowPowerBarButtons()`, so it was never capable of undoing a
+`hidingHUD` flag stuck true by an earlier hide whose tween's
+`OnComplete` never fired -- `ShowPowerBarButtons()` itself starts with
+`if (this.hidingHUD || this.barTweening) return;`. The Sandbox fix
+"working" for three runs was luck (a `hidingHUD` race that usually
+clears in time on its own), not the appended call actually forcing
+anything. `SandboxFightControls.EnsureFightHud(Stage)` already exists
+and already does this correctly for `PowerBarsVisibility.Init`'s own
+version of this race: force `hidingHUD = false`, call `ShowHud()`
+(bypasses the `hidingHUD` gate entirely -- it only checks `isActive`),
+then `ShowPowerBarButtons()` for the active unit (guarded the same way
+vanilla's own turn-start path guards it: not AI, not HUD-exempt). It is
+already `internal` specifically so a real-campaign patch could reuse
+it, so no separate Lab-embed gate was needed here either. Fixed by
+having the trailing restore's closing delegate call
+`SandboxFightControls.EnsureFightHud(stage)` in addition to (not
+instead of) the existing `SetIngameHudVisibility(true)` step, so
+`isActive` is guaranteed true first (in case an authored `hud` step
+left it false) and then the actual show/reveal calls run unconditionally
+right after. Applies uniformly to Sandbox, Adventure Play, and a real
+campaign fight, like the rest of `EncounterCinematic.Play`. LokrLab
+bumped to 0.12.211; 469/469 xUnit passing; deployed DLL confirmed fresh
+post-build.
+
+**Confirmed in-game 2026-08-22**: same Adventure Play combat node,
+same trigger, ability bar and end-turn both came back correctly after
+the cinematic finished. Filed and resolved as
+[`docs/issues/resolved/adventure-play-trigger-cinematic-ability-bar-stuck-hidden.md`](../../issues/resolved/adventure-play-trigger-cinematic-ability-bar-stuck-hidden.md).
+
+---
+
+## Phase 28 — Pocket nodes (music and other start behavior)
+
+**Status:** Confirmed in-game 2026-08-26 (LokrLab 0.12.258–0.12.259).
+Hit-wake plays the pocket's music and cinematic. Music/cinematic
+authoring is pocket-only (triggers no longer expose those fields; v24
+trigger cues copy onto the pocket on load). Hit-wake cinematic
+mid-attack freeze confirmed gone
+([`hit-wake-cinematic-freezes-attack-animation.md`](../../issues/resolved/hit-wake-cinematic-freezes-attack-animation.md)).
+Raised 2026-08-24 from
+[`encounter-pocket-aggro-skips-trigger-music.md`](../../issues/resolved/encounter-pocket-aggro-skips-trigger-music.md).
+
+Phase 16a pockets were a string tag on combatants. Phase 16b triggers
+optionally named a `pocketKey` and owned painted hexes plus music /
+cinematic. Aggro-range wake (`EncounterExploration`) started the
+pocket's fight without firing that trigger, so authored music did
+not play. Hitting a parked enemy also did not wake the pocket.
+
+**Direction (user):** a pocket is a first-class Setup node. Enemies
+and triggers hook onto it. Music and cinematic live on the pocket.
+Waking the pocket — trigger hex, aggro, or a hit on a parked member —
+runs the same hook. Hex-walk `Consume` skips triggers that name a
+pocket so those cues cannot double-play.
+
+**Shipped in 0.12.258:** `EncounterPocketRules` + `pockets` in
+`encounter.json`; Setup Pockets folder and pocket dropdowns on
+combatants and triggers; `EncounterExploration.Wake` plays
+`EncounterMusic.PlayForPocket` / `EncounterCinematic.PlayForPocket`;
+`Unit.DoHit` / `Unit.DoDamage` postfix wakes a still-parked pocket.
+v24 files synthesize catalog rows from combatant `pocket` / trigger
+`pocketKey` on load.
+
+**0.12.259:** Trigger inspector no longer has Music or Cinematic;
+those live on the pocket. Hex-walk Consume no longer plays trigger
+cues. Hit-wake cinematics wait until the attacking unit is idle.
+
+---
+
+## Phase 29 — Cinematic authoring: absolute moves, trigger actor, path preview
+
+**Status:** Confirmed in-game 2026-08-26 (LokrLab 0.12.260–0.12.261,
+schema v26). Already-there dest skip and `nontrigger:N` confirmed
+with the rest of the phase
+([`encounter-cinematic-absolute-move-and-trigger-actor.md`](../../issues/resolved/encounter-cinematic-absolute-move-and-trigger-actor.md)).
+Raised 2026-08-24.
+
+Phase 27 v1 locked self-relative `move` deltas and actors
+`hero:N` / `cinematic:<id>` / `combatant:<rowId>`. This phase adds:
+
+- Optional **absolute** hex targets (`absolute` + `col`/`row` on a
+  `move` step). Relative `dCol`/`dRow` stays the default. Playback still
+  uses `MoveCinematicUnitF`; only the dest provider changes.
+- Actor id **`trigger`**: the GoodSide unit that woke the pocket
+  (aggro, trigger hex, or hit). Published at `EncounterExploration.Wake`,
+  snapshotted when the cinematic compiles so a later wake cannot retarget
+  an in-flight move.
+- Actor id **`nontrigger:N`**: the Nth live party member that is not
+  that trigger unit (identity skip, not spawn-slot guess). Lets a
+  parallel block park `hero:1-4` and still send the unknown starter
+  somewhere else without double-booking.
+- Setup **path preview**: orange line + dest marker on the selected
+  cinematic's previewable moves. Relative `trigger` / `nontrigger`
+  moves have no authored start hex and are skipped; absolute dest-only
+  still marks the hex. Pick hex on board writes the dest.
+- Setup **Actor** is a kind dropdown (Hero / Combatant / Cinematic tag
+  / Trigger / Other heroes) plus a context value list — not free text.
+- A `move` whose dest is the actor's current hex **skips** the walk.
+  Vanilla `MoveCinematicUnitF` treats an occupied dest as impassable
+  and snaps to a neighbor, which looked like "they always take one
+  extra step" when the trigger unit had already landed on that hex.
+
+Same compiler / runtime as Phase 27 — schema + Setup UI + wake capture.
+`nontrigger` is an actor string, not a schema bump (still v26).
+
+See also [shared-content-runtime.md](../not-started/shared-content-runtime.md)
+if a later pass wants Lab and vanilla cinematic authoring to share
+more than this player.
+
+---
+
 ## Later (not v1)
 
-After Phase 17:
+After Phase 25:
 
 - `stuff` bundle deco names, if any are missing from `scenario`.
 - **Vanilla room import / remix / load override** is a new research
@@ -1441,5 +3193,6 @@ Still not this track:
 - [lab-hover-coverage.md](../completed/lab-hover-coverage.md)
 - [human-readable-ids.md](../completed/human-readable-ids.md)
 - [extensions.md](../not-started/extensions.md) — Custom scripting, Custom Adventures
+- [shared-content-runtime.md](../not-started/shared-content-runtime.md) — Lab vs vanilla one-runtime research (raised 2026-08-24)
 - [mods-folder-structure.md](../../mods-folder-structure.md)
 - [templates/catalog/](../../character-reference/_extracted/base-game/templates/catalog/) — 610 names + board sizes
